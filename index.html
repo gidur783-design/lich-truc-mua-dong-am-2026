@@ -62,7 +62,6 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 #edCtxMenu button:hover { background: #fef2f2; }
 #edCtxMenu button span { color: #9ca3af; font-size: 12px; }
 #edCtxMenu hr { margin: 4px 0; border: none; border-top: 1px solid #f3f4f6; }
-#edDropOverlay { position: fixed; inset: 0; z-index: 65; background: rgba(254,242,242,.92); border: 3px dashed #dc2626; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; color: #991b1b; pointer-events: none; }
   .tool-btn { font-size: 12px; font-weight: 700; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
   .tool-btn:hover { background: #fef2f2; border-color: #fca5a5; }
   .tool-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -231,7 +230,6 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <button data-act="makeSlot">Đặt là ô đăng kí</button>
       <button data-act="makeText">Đặt là ô chữ</button>
     </div>
-    <div id="edDropOverlay" class="hidden">📥 Thả file Excel vào đây để nhập bảng</div>
   </section>
 </main>
 
@@ -1830,32 +1828,6 @@ $("inputImportFile").addEventListener("change", () => {
   if (f) processImportFile(f);
 });
 
-/* Kéo thả file Excel thẳng vào trình dựng bảng (như file tham chiếu) */
-let dropOverlayTimer = null;
-function hideDropOverlay() { $("edDropOverlay").classList.add("hidden"); if (dropOverlayTimer) { clearTimeout(dropOverlayTimer); dropOverlayTimer = null; } }
-function pokeDropOverlay() {
-  // Lớp phủ chỉ sống khi sự kiện dragover còn liên tục đến; ngừng kéo là tự tắt sau 0,7 giây — không bao giờ kẹt
-  $("edDropOverlay").classList.remove("hidden");
-  if (dropOverlayTimer) clearTimeout(dropOverlayTimer);
-  dropOverlayTimer = setTimeout(hideDropOverlay, 700);
-}
-function isFileDrag(e) { return [...(e.dataTransfer?.types || [])].includes("Files"); }
-$("viewEditor").addEventListener("dragenter", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); pokeDropOverlay(); });
-$("viewEditor").addEventListener("dragover", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); pokeDropOverlay(); });
-document.addEventListener("mousedown", hideDropOverlay, true);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDropOverlay(); });
-$("viewEditor").addEventListener("drop", (e) => {
-  if (!isFileDrag(e)) return;
-  e.preventDefault();
-  hideDropOverlay();
-  const f = e.dataTransfer?.files?.[0];
-  if (!f) return;
-  if (/\.(xlsx|xls)$/i.test(f.name)) { openImport("editor"); processImportFile(f); }
-  else toast("Hãy thả file Excel (.xlsx / .xls).", "warn");
-});
-window.addEventListener("drop", hideDropOverlay);
-window.addEventListener("dragend", hideDropOverlay);
-document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) hideDropOverlay(); });
 
 $("btnDoImport").addEventListener("click", async () => {
   if (isBusy) return;
