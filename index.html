@@ -1113,6 +1113,31 @@ function sheetToGrid(ws) {
       grid.cells[keyOf(gr, gc)] = { t: "text", text: t, head, bold: head || c === caC || c === locC };
     }
   }
+  // Bỏ các dòng TRỐNG HOÀN TOÀN (không ô chữ, không ô đăng kí) — ví dụ dòng đệm
+  // giữa tiêu đề và hàng đầu mục trong file Excel — để bảng web gọn như bảng tính.
+  const usedRows = new Set();
+  for (const k of Object.keys(grid.cells)) usedRows.add(Number(k.slice(1, k.indexOf("_"))));
+  const keepRows = [];
+  for (let r = 0; r < grid.rows; r++) if (usedRows.has(r)) keepRows.push(r);
+  if (keepRows.length < grid.rows) {
+    const remap = new Map(keepRows.map((r, i) => [r, i]));
+    const g2 = emptyGrid(keepRows.length, grid.cols);
+    for (const [k, cell] of Object.entries(grid.cells)) {
+      const [r, c] = k.slice(1).split("_c").map(Number);
+      g2.cells[keyOf(remap.get(r), c)] = cell;
+    }
+    for (const m of grid.merges) {
+      const inside = keepRows.filter(r => r >= m.r && r < m.r + m.rs);
+      if (!inside.length) continue;
+      g2.merges.push({ r: remap.get(inside[0]), c: m.c, rs: inside.length, cs: m.cs });
+    }
+    const f2 = {};
+    for (const [k, f] of Object.entries(slotFields)) {
+      const [r, c] = k.slice(1).split("_c").map(Number);
+      f2[keyOf(remap.get(r), c)] = f;
+    }
+    return { grid: g2, slotFields: f2, titleText, stats: { rows: g2.rows, cols: g2.cols, slots, presets, headerFound: headerR >= 0 } };
+  }
   return { grid, slotFields, titleText, stats: { rows: grid.rows, cols: grid.cols, slots, presets, headerFound: headerR >= 0 } };
 }
 
