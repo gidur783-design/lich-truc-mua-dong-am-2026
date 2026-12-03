@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lịch trực Mùa Đông Ấm năm 2026</title>
+
+<!-- Tailwind CSS qua CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- SheetJS để xuất Excel -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+<style>
+  * { font-family: Arial, Helvetica, sans-serif !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: #fff7f7; }
+
+  /* Cuộn ngang mượt trên điện thoại */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .table-wrap::-webkit-scrollbar { height: 8px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: #dc2626; border-radius: 99px; }
+  .table-wrap::-webkit-scrollbar-track { background: #fee2e2; }
+
+  table.schedule { border-collapse: separate; border-spacing: 0; min-width: 980px; width: 100%; }
+  table.schedule th, table.schedule td { border-right: 1px solid #fecaca; border-bottom: 1px solid #fecaca; }
+  table.schedule thead th { position: sticky; top: 0; z-index: 20; background: #b91c1c; color: #fff; }
+  /* Ghim cột Ca + Địa điểm khi cuộn ngang trên mobile */
+  table.schedule td.col-shift, table.schedule th.col-shift { position: sticky; left: 0; z-index: 10; }
+  table.schedule td.col-loc,   table.schedule th.col-loc   { position: sticky; left: 92px; z-index: 10; }
+  table.schedule td.col-shift, table.schedule td.col-loc { background: #fef2f2; }
+
+  .cell { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 2px; }
+  .cell-mine { background: #dcfce7 !important; }           /* ô của mình: xanh nhạt */
+  .cell-hit  { background: #fef08a !important; }           /* ô khớp ô tìm kiếm */
+  .name-text { word-break: break-word; line-height: 1.25; }
+
+  .btn-reg { flex: none; font-size: 12px; font-weight: 700; color: #b91c1c; background: #fee2e2;
+             border: 1px solid #fca5a5; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+  .btn-reg:hover { background: #fecaca; }
+  .btn-reg:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn-del { flex: none; width: 24px; height: 24px; line-height: 1; font-size: 14px; font-weight: 700;
+             color: #fff; background: #dc2626; border: none; border-radius: 99px; cursor: pointer; }
+  .btn-del:hover { background: #991b1b; }
+
+  .modal-backdrop { background: rgba(0,0,0,.5); }
+  .toast { animation: slideUp .25s ease-out; }
+  @keyframes slideUp { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+</style>
+</head>
+
+<body class="text-gray-800">
+
+<!-- ============ BANNER CẢNH BÁO ZALO / MESSENGER (mặc định ẩn) ============ -->
+<div id="inAppWarning" class="hidden sticky top-0 z-50 bg-yellow-300 text-yellow-950 px-4 py-3 text-sm font-bold shadow">
+  <div class="max-w-6xl mx-auto flex flex-wrap items-center gap-2 justify-between">
+    <span>⚠️ Bạn đang mở bằng trình duyệt trong Zalo/Messenger — đăng nhập Google sẽ bị chặn popup.
+      Hãy bấm dấu <b>⋯</b> (hoặc ⋮) ở góc màn hình → chọn <b>“Mở bằng trình duyệt ngoài / Chrome / Safari”</b>.</span>
+    <button id="btnCopyLink" class="bg-yellow-950 text-white text-xs font-bold px-3 py-2 rounded-lg">Sao chép link trang này</button>
+  </div>
+</div>
+
+<!-- ============ HEADER ============ -->
+<header class="bg-red-700 text-white shadow">
+  <div class="max-w-6xl mx-auto px-4 py-5">
+    <h1 class="text-2xl md:text-4xl font-bold text-center tracking-tight">Lịch trực Mùa Đông Ấm năm 2026</h1>
+    <p class="text-center text-red-100 text-sm mt-2">Đăng ký trực theo ca — dữ liệu đồng bộ thời gian thực, mỗi ô chỉ 1 người giữ được.</p>
+
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <span id="lockBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-white text-red-700">Đang tải trạng thái…</span>
+      <span id="statBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-red-900 text-white">Đã đăng ký: – / –</span>
+      <span id="userBadge" class="text-xs px-3 py-1.5 rounded-full bg-red-800 text-red-50 hidden"></span>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <input id="searchInput" type="text" placeholder="Tìm tên sinh viên…"
+             class="w-64 max-w-full px-3 py-2 rounded-lg text-gray-800 text-sm outline-none border-2 border-transparent focus:border-red-300" />
+      <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập bằng Google</button>
+      <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
+    </div>
+  </div>
+</header>
+
+<!-- ============ THANH CÔNG CỤ ADMIN (mặc định ẩn) ============ -->
+<div id="adminBar" class="hidden sticky top-0 z-40 bg-gray-900 text-white shadow">
+  <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2">
+    <span class="font-bold text-sm mr-1">🛠 Admin:</span>
+    <button id="btnToggleLock" class="bg-red-600 hover:bg-red-500 font-bold text-sm px-4 py-2 rounded-lg">Khóa đăng ký</button>
+    <button id="btnExport" class="bg-green-600 hover:bg-green-500 font-bold text-sm px-4 py-2 rounded-lg">Xuất file Excel (.xlsx)</button>
+    <button id="btnInit" class="hidden bg-blue-600 hover:bg-blue-500 font-bold text-sm px-4 py-2 rounded-lg">Khởi tạo bảng (lần đầu)</button>
+    <span class="text-xs text-gray-300">Admin xóa được bất kỳ ô nào bằng nút ✕ trong bảng.</span>
+  </div>
+</div>
+
+<main class="max-w-6xl mx-auto px-2 md:px-4 py-4">
+  <div id="lockedBanner" class="hidden mb-3 bg-red-100 border border-red-300 text-red-800 font-bold text-sm rounded-xl px-4 py-3 text-center">
+    🔒 Bảng đăng ký đang bị KHÓA — sinh viên chỉ xem được, không đăng ký / hủy được.
+  </div>
+
+  <p id="hintBar" class="text-sm text-gray-600 mb-3 text-center">Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng ký ô trống.</p>
+
+  <!-- ============ BẢNG LỊCH TRỰC ============ -->
+  <div class="table-wrap bg-white rounded-xl shadow border border-red-200">
+    <table class="schedule text-sm" aria-label="Bảng lịch trực">
+      <thead>
+        <tr>
+          <th class="col-shift px-3 py-3 text-left" style="min-width:92px">Ca trực</th>
+          <th class="col-loc px-3 py-3 text-left" style="min-width:150px">Địa điểm</th>
+          <th class="px-3 py-3 text-center" style="min-width:145px">Thứ 2</th>
+          <th class="px-3 py-3 text-center" style="min-width:145px">Thứ 3</th>
+          <th class="px-3 py-3 text-center" style="min-width:145px">Thứ 4</th>
+          <th class="px-3 py-3 text-center" style="min-width:145px">Thứ 5</th>
+          <th class="px-3 py-3 text-center" style="min-width:145px">Thứ 6</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><!-- JS dựng bảng tại đây --></tbody>
+    </table>
+  </div>
+
+  <p class="text-xs text-gray-500 mt-3 text-center">
+    Mỗi cụm Ca + Địa điểm + Thứ có 5 slot. Ô xanh lá = ca bạn đã đăng ký. Dữ liệu tự cập nhật ngay khi có người đăng ký / hủy.
+  </p>
+</main>
+
+<!-- ============ MODAL ĐĂNG KÝ ============ -->
+<div id="modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
+    <h2 class="text-lg font-bold text-red-700">Xác nhận đăng ký trực</h2>
+    <p id="modalCellInfo" class="text-sm text-gray-600 mt-1"></p>
+
+    <label class="block text-sm font-bold mt-4 mb-1" for="inputName">Họ và tên</label>
+    <input id="inputName" type="text" maxlength="60" placeholder="Ví dụ: Nguyễn Văn A"
+           class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <p class="text-xs text-gray-500 mt-1">Tên này sẽ hiện công khai trên bảng cho mọi người cùng thấy.</p>
+
+    <div class="flex gap-2 mt-5">
+      <button id="btnCancelModal" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
+      <button id="btnConfirmReg" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Xác nhận đăng ký</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-[94%] max-w-md"></div>
+
+<!-- ==================================================================== -->
+<!-- ============================ JAVASCRIPT ============================ -->
+<!-- ==================================================================== -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+  getRedirectResult, onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import {
+  getFirestore, doc, onSnapshot, runTransaction, setDoc, Timestamp
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+/* ======================================================================
+   ★★★  CẤU HÌNH — BẠN CHỈ CẦN SỬA 2 CHỖ NÀY  ★★★
+   ====================================================================== */
+
+// (1) DÁN firebaseConfig CỦA BẠN VÀO ĐÂY
+// Firebase Console → Project settings → General → Your apps → Web app → SDK setup and configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyANYxq3oENct0oJ_qDgn_eA_lkBCJIyjLg",
+  authDomain: "mua-dong-am-2026.firebaseapp.com",
+  projectId: "mua-dong-am-2026",
+  storageBucket: "mua-dong-am-2026.firebasestorage.app",
+  messagingSenderId: "36515061749",
+  appId: "1:36515061749:web:378f6a0b7ad666e1a60abc"
+};
+
+// (2) EMAIL ADMIN — phải trùng 100% với email khai trong Firestore Rules
+const ADMIN_EMAIL = "gidur783@gmail.com";
+
+/* ======================================================================
+   CONFIG BẢNG — thêm / bớt ca, địa điểm, thứ tại đây
+   ====================================================================== */
+const SHIFTS = [
+  { id: "ca1", label: "Ca 1", time: "8h - 9h30" },
+  { id: "ca2", label: "Ca 2", time: "9h30 - 11h" },
+  // Muốn thêm ca: copy 1 dòng ở trên, đổi id / label / time. Id không dấu, không khoảng trắng.
+];
+const LOCATIONS = [
+  { id: "abcd", label: "Giảng đường ABCD" },
+  { id: "ktx",  label: "KTX" },
+  { id: "e",    label: "Giảng đường E" },
+];
+const DAYS = [
+  { id: "T2", label: "Thứ 2" },
+  { id: "T3", label: "Thứ 3" },
+  { id: "T4", label: "Thứ 4" },
+  { id: "T5", label: "Thứ 5" },
+  { id: "T6", label: "Thứ 6" },
+];
+const SLOTS_PER_GROUP = 5;               // mỗi cụm Ca + Địa điểm + Thứ có 5 slot
+const DOC_REF_PATH = ["schedules", "main"]; // toàn bộ bảng nằm trong đúng 1 document này
+
+/* ======================================================================
+   KHỞI TẠO
+   ====================================================================== */
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+const mainRef = doc(db, ...DOC_REF_PATH);
+
+let currentUser = null;      // user Firebase đang đăng nhập (hoặc null)
+let scheduleData = null;     // dữ liệu document schedules/main (hoặc null nếu chưa khởi tạo)
+let pendingKey = null;       // key của ô đang chờ xác nhận trong Modal
+let isBusy = false;          // chống bấm đúp khi transaction đang chạy
+
+const $ = (id) => document.getElementById(id);
+const isAdmin = () => !!currentUser && currentUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+const isLocked = () => scheduleData?.locked === true;
+const cellKey = (shiftId, locId, dayId, slot) => `${shiftId}_${locId}_${dayId}_${slot}`;
+
+/* ---------- Toast ---------- */
+function toast(msg, type = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast w-full text-center text-sm font-bold px-4 py-3 rounded-xl shadow-lg text-white " +
+                 (type === "ok" ? "bg-green-600" : type === "warn" ? "bg-yellow-500 text-yellow-950" : "bg-red-600");
+  el.textContent = msg;
+  $("toastBox").appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+/* ======================================================================
+   1) CẢNH BÁO TRÌNH DUYỆT ZALO / MESSENGER / FACEBOOK IN-APP
+   ====================================================================== */
+(function detectInAppBrowser() {
+  const ua = navigator.userAgent || "";
+  const inApp = /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(ua);
+  if (inApp) $("inAppWarning").classList.remove("hidden");
+  $("btnCopyLink").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); toast("Đã sao chép link. Dán vào Chrome/Safari để mở."); }
+    catch { toast("Không sao chép tự động được — hãy copy link trên thanh địa chỉ.", "warn"); }
+  });
+})();
+
+/* ======================================================================
+   2) DỰNG KHUNG BẢNG (rowspan đúng cấu trúc truyền thống)
+   ====================================================================== */
+function buildTableSkeleton() {
+  const tbody = $("tbody");
+  tbody.innerHTML = "";
+  const rowsPerShift = LOCATIONS.length * SLOTS_PER_GROUP;
+
+  for (const shift of SHIFTS) {
+    LOCATIONS.forEach((loc, locIdx) => {
+      for (let slot = 0; slot < SLOTS_PER_GROUP; slot++) {
+        const tr = document.createElement("tr");
+
+        if (locIdx === 0 && slot === 0) {
+          const td = document.createElement("td");
+          td.className = "col-shift px-3 py-2 font-bold text-red-800 align-top";
+          td.rowSpan = rowsPerShift;
+          td.innerHTML = `${shift.label}<div class="text-xs font-normal text-gray-500">${shift.time}</div>`;
+          tr.appendChild(td);
+        }
+        if (slot === 0) {
+          const td = document.createElement("td");
+          td.className = "col-loc px-3 py-2 font-bold align-top";
+          td.rowSpan = SLOTS_PER_GROUP;
+          td.textContent = loc.label;
+          tr.appendChild(td);
+        }
+        for (const day of DAYS) {
+          const td = document.createElement("td");
+          td.className = "px-2 py-1.5 align-middle";
+          td.id = "td-" + cellKey(shift.id, loc.id, day.id, slot);
+          td.innerHTML = `<div class="cell"><span class="name-text text-gray-300">—</span></div>`;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    });
+  }
+}
+
+/* ======================================================================
+   3) RENDER TỪNG Ô THEO DỮ LIỆU REALTIME
+   ====================================================================== */
+function renderAll() {
+  let filled = 0;
+  const total = SHIFTS.length * LOCATIONS.length * DAYS.length * SLOTS_PER_GROUP;
+  const q = $("searchInput").value.trim().toLowerCase();
+
+  for (const shift of SHIFTS) for (const loc of LOCATIONS) for (const day of DAYS)
+  for (let slot = 0; slot < SLOTS_PER_GROUP; slot++) {
+    const key = cellKey(shift.id, loc.id, day.id, slot);
+    const td = $("td-" + key);
+    if (!td) continue;
+    const val = scheduleData ? scheduleData[key] : null;
+
+    td.classList.remove("cell-mine");
+    if (!val) {
+      // --- Ô TRỐNG ---
+      const canReg = !!currentUser && !isLocked() && !!scheduleData;
+      td.innerHTML = `<div class="cell">
+          <span class="name-text text-gray-300">— trống —</span>
+          ${canReg ? `<button class="btn-reg" data-reg="${key}">+ Đăng ký</button>` : ""}
+        </div>`;
+    } else {
+      // --- Ô ĐÃ CÓ NGƯỜI ---
+      filled++;
+      const mine = !!currentUser && val.uid === currentUser.uid;
+      if (mine) td.classList.add("cell-mine");
+      const canDelete = !!scheduleData && !isLocked() && (mine || isAdmin());
+      // Lưu ý: khi bảng bị khóa, Admin vẫn cần gỡ được ô sai → Admin được xóa kể cả khi khóa.
+      const adminDelete = isAdmin() && !!scheduleData;
+      td.innerHTML = `<div class="cell">
+          <span class="name-text font-semibold ${mine ? "text-green-900" : ""}">${escapeHtml(val.name || "")}</span>
+          ${(canDelete || adminDelete) ? `<button class="btn-del" title="Hủy / Xóa ô này" data-del="${key}">✕</button>` : ""}
+        </div>`;
+      if (q && (val.name || "").toLowerCase().includes(q)) td.classList.add("cell-hit");
+      else td.classList.remove("cell-hit");
+    }
+    if (!val || !q || !(val.name || "").toLowerCase().includes(q)) td.classList.remove("cell-hit");
+    if (val && q && (val.name || "").toLowerCase().includes(q)) td.classList.add("cell-hit");
+  }
+
+  $("statBadge").textContent = `Đã đăng ký: ${filled} / ${total}`;
+  $("lockBadge").textContent = !scheduleData ? "Chưa khởi tạo bảng" : isLocked() ? "🔒 Đang khóa đăng ký" : "🟢 Đang mở đăng ký";
+  $("lockBadge").className = "text-xs font-bold px-3 py-1.5 rounded-full " +
+    (!scheduleData ? "bg-yellow-200 text-yellow-900" : isLocked() ? "bg-white text-red-700" : "bg-green-500 text-white");
+  $("lockedBanner").classList.toggle("hidden", !isLocked());
+  $("btnToggleLock").textContent = isLocked() ? "Mở đăng ký" : "Khóa đăng ký";
+  $("hintBar").textContent = !currentUser
+    ? "Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng ký ô trống."
+    : isLocked()
+      ? "Bảng đang khóa. Bạn chỉ xem được lịch."
+      : "Bấm “+ Đăng ký” ở ô trống để giữ chỗ. Ô xanh lá là ca của bạn — bấm ✕ để hủy.";
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* Click ủy quyền cho nút Đăng ký / Xóa trong bảng */
+$("tbody").addEventListener("click", (e) => {
+  const reg = e.target.closest("[data-reg]");
+  const del = e.target.closest("[data-del]");
+  if (reg) openModal(reg.dataset.reg);
+  if (del) handleDelete(del.dataset.del);
+});
+$("searchInput").addEventListener("input", renderAll);
+
+/* ======================================================================
+   4) LẮNG NGHE REALTIME — 1 document duy nhất => 1 lượt đọc / lần mở
+   ====================================================================== */
+onSnapshot(mainRef, (snap) => {
+  scheduleData = snap.exists() ? snap.data() : null;
+  $("btnInit").classList.toggle("hidden", !(isAdmin() && !snap.exists()));
+  renderAll();
+}, (err) => {
+  console.error(err);
+  toast("Không tải được bảng lịch. Kiểm tra firebaseConfig và Firestore Rules.", "err");
+});
+
+/* ======================================================================
+   5) ĐĂNG NHẬP / ĐĂNG XUẤT GOOGLE
+   ====================================================================== */
+getRedirectResult(auth).catch(() => {}); // xử lý kết quả nếu từng dùng redirect
+
+$("btnLogin").addEventListener("click", async () => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    // Popup bị chặn (hay gặp trong Zalo/Messenger) → chuyển sang redirect
+    if (["auth/popup-blocked", "auth/cancelled-popup-request", "auth/operation-not-supported-in-this-environment"].includes(err.code)) {
+      toast("Popup bị chặn — đang chuyển hướng để đăng nhập…", "warn");
+      await signInWithRedirect(auth, provider);
+    } else if (err.code !== "auth/popup-closed-by-user") {
+      toast("Đăng nhập thất bại: " + (err.message || err.code), "err");
+    }
+  }
+});
+$("btnLogout").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  $("btnLogin").classList.toggle("hidden", !!user);
+  $("btnLogout").classList.toggle("hidden", !user);
+  $("userBadge").classList.toggle("hidden", !user);
+  if (user) $("userBadge").textContent = `👤 ${user.displayName || ""} (${user.email})${isAdmin() ? " — ADMIN" : ""}`;
+  $("adminBar").classList.toggle("hidden", !isAdmin());
+  $("btnInit").classList.toggle("hidden", !(isAdmin() && !scheduleData));
+  renderAll();
+});
+
+/* ======================================================================
+   6) MODAL ĐĂNG KÝ
+   ====================================================================== */
+function describeKey(key) {
+  const [shiftId, locId, dayId, slot] = key.split("_");
+  const s = SHIFTS.find(x => x.id === shiftId), l = LOCATIONS.find(x => x.id === locId), d = DAYS.find(x => x.id === dayId);
+  return `${s?.label || shiftId} (${s?.time || ""}) • ${l?.label || locId} • ${d?.label || dayId} • Slot ${Number(slot) + 1}`;
+}
+function openModal(key) {
+  if (!currentUser) return toast("Bạn cần đăng nhập Google trước.", "warn");
+  if (isLocked()) return toast("Bảng đang bị khóa đăng ký.", "err");
+  pendingKey = key;
+  $("modalCellInfo").textContent = describeKey(key);
+  $("inputName").value = currentUser.displayName || "";
+  $("modal").classList.remove("hidden");
+  setTimeout(() => $("inputName").focus(), 50);
+}
+function closeModal() { $("modal").classList.add("hidden"); pendingKey = null; }
+$("btnCancelModal").addEventListener("click", closeModal);
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) closeModal(); });
+
+/* ======================================================================
+   7) ĐĂNG KÝ BẰNG TRANSACTION — chống 2 người giữ cùng 1 ô
+   ====================================================================== */
+$("btnConfirmReg").addEventListener("click", async () => {
+  if (isBusy || !pendingKey || !currentUser) return;
+  const name = $("inputName").value.trim().replace(/\s+/g, " ");
+  if (name.length < 2) return toast("Hãy nhập Họ và tên (ít nhất 2 ký tự).", "warn");
+  if (name.length > 60) return toast("Họ và tên tối đa 60 ký tự.", "warn");
+
+  const key = pendingKey;
+  isBusy = true; $("btnConfirmReg").disabled = true; $("btnConfirmReg").textContent = "Đang giữ chỗ…";
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(mainRef);
+      if (!snap.exists()) throw new Error("NO_DOC");
+      const data = snap.data();
+      if (data.locked === true) throw new Error("LOCKED");
+      if (data[key]) throw new Error("OCCUPIED"); // ← người khác đã nhanh tay hơn trong tích tắc
+      tx.update(mainRef, {
+        [key]: { uid: currentUser.uid, name, email: currentUser.email, time: Timestamp.now() },
+        lastKey: key
+      });
+    });
+    closeModal();
+    toast(`Đăng ký thành công: ${describeKey(key)}`);
+  } catch (err) {
+    if (err.message === "OCCUPIED") toast("Ô này vừa có người đăng ký trước — hãy chọn ô khác.", "err");
+    else if (err.message === "LOCKED") toast("Bảng vừa bị Admin khóa.", "err");
+    else if (err.message === "NO_DOC") toast("Bảng chưa được Admin khởi tạo.", "err");
+    else { console.error(err); toast("Đăng ký thất bại. Kiểm tra mạng / quyền và thử lại.", "err"); }
+    closeModal();
+  } finally {
+    isBusy = false; $("btnConfirmReg").disabled = false; $("btnConfirmReg").textContent = "Xác nhận đăng ký";
+  }
+});
+
+/* ======================================================================
+   8) HỦY / XÓA Ô BẰNG TRANSACTION
+      - Sinh viên: chỉ xóa được ô của chính mình, khi bảng chưa khóa
+      - Admin: xóa được mọi ô, kể cả khi bảng đang khóa
+   ====================================================================== */
+async function handleDelete(key) {
+  if (!currentUser || isBusy) return;
+  const val = scheduleData?.[key];
+  if (!val) return;
+  const mine = val.uid === currentUser.uid;
+  if (!mine && !isAdmin()) return toast("Bạn không có quyền xóa ô của người khác.", "err");
+  if (!mine && !confirm(`Admin xóa đăng ký của “${val.name}” tại ${describeKey(key)}?`)) return;
+  if (mine && !isAdmin() && !confirm(`Hủy đăng ký của bạn tại ${describeKey(key)}?`)) return;
+
+  isBusy = true;
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(mainRef);
+      if (!snap.exists()) throw new Error("NO_DOC");
+      const data = snap.data();
+      const cur = data[key];
+      if (!cur) throw new Error("EMPTY");
+      if (!isAdmin()) {
+        if (data.locked === true) throw new Error("LOCKED");
+        if (cur.uid !== currentUser.uid) throw new Error("NOT_OWNER");
+      }
+      tx.update(mainRef, { [key]: null, lastKey: key });
+    });
+    toast("Đã xóa đăng ký ở ô này.");
+  } catch (err) {
+    if (err.message === "NOT_OWNER") toast("Ô này không phải của bạn.", "err");
+    else if (err.message === "LOCKED") toast("Bảng đang bị khóa, không hủy được.", "err");
+    else if (err.message === "EMPTY") toast("Ô này đã trống.", "warn");
+    else { console.error(err); toast("Xóa thất bại. Thử lại sau.", "err"); }
+  } finally { isBusy = false; }
+}
+
+/* ======================================================================
+   9) ADMIN: KHÓA / MỞ BẢNG + KHỞI TẠO BẢNG LẦN ĐẦU
+   ====================================================================== */
+$("btnToggleLock").addEventListener("click", async () => {
+  if (!isAdmin() || !scheduleData || isBusy) return;
+  const target = !isLocked();
+  if (!confirm(target ? "Khóa toàn bộ đăng ký? Sinh viên sẽ không đăng ký/hủy được nữa." : "Mở lại đăng ký cho sinh viên?")) return;
+  isBusy = true;
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(mainRef);
+      if (!snap.exists()) throw new Error("NO_DOC");
+      tx.update(mainRef, { locked: target, lastKey: "__lock__" });
+    });
+    toast(target ? "Đã KHÓA bảng đăng ký." : "Đã MỞ bảng đăng ký.");
+  } catch (e) { console.error(e); toast("Thao tác thất bại.", "err"); }
+  finally { isBusy = false; }
+});
+
+$("btnInit").addEventListener("click", async () => {
+  if (!isAdmin()) return;
+  if (!confirm("Khởi tạo document schedules/main với toàn bộ ô trống?")) return;
+  const init = { locked: false, lastKey: "" };
+  for (const s of SHIFTS) for (const l of LOCATIONS) for (const d of DAYS)
+    for (let i = 0; i < SLOTS_PER_GROUP; i++) init[cellKey(s.id, l.id, d.id, i)] = null;
+  try { await setDoc(mainRef, init); toast("Đã khởi tạo bảng thành công."); }
+  catch (e) { console.error(e); toast("Khởi tạo thất bại — kiểm tra Rules (email Admin phải trùng).", "err"); }
+});
+
+/* ======================================================================
+   10) ADMIN: XUẤT EXCEL — giữ đúng cấu trúc bảng + merge rowspan
+   ====================================================================== */
+$("btnExport").addEventListener("click", () => {
+  if (!isAdmin()) return;
+  if (!scheduleData) return toast("Chưa có dữ liệu để xuất.", "warn");
+
+  const aoa = [];
+  const merges = [];
+  aoa.push(["Lịch trực Mùa Đông Ấm năm 2026", "", "", "", "", "", ""]);
+  merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } });
+  aoa.push(["Ca trực", "Địa điểm", ...DAYS.map(d => d.label)]);
+
+  let r = 2; // hàng dữ liệu bắt đầu (0-based)
+  for (const shift of SHIFTS) {
+    const shiftStart = r;
+    for (const loc of LOCATIONS) {
+      const locStart = r;
+      for (let slot = 0; slot < SLOTS_PER_GROUP; slot++) {
+        const row = ["", ""];
+        for (const day of DAYS) row.push(scheduleData[cellKey(shift.id, loc.id, day.id, slot)]?.name || "");
+        aoa.push(row); r++;
+      }
+      merges.push({ s: { r: locStart, c: 1 }, e: { r: r - 1, c: 1 } });
+      aoa[locStart][1] = loc.label;
+    }
+    merges.push({ s: { r: shiftStart, c: 0 }, e: { r: r - 1, c: 0 } });
+    aoa[shiftStart][0] = `${shift.label} (${shift.time})`;
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!merges"] = merges;
+  ws["!cols"] = [{ wch: 20 }, { wch: 22 }, ...DAYS.map(() => ({ wch: 24 }))];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Lich truc");
+  XLSX.writeFile(wb, "Lich-truc-Mua-Dong-Am-2026.xlsx");
+  toast("Đã xuất file Excel.");
+});
+
+/* ---------- Khởi động ---------- */
+buildTableSkeleton();
+renderAll();
+</script>
+</body>
+</html>

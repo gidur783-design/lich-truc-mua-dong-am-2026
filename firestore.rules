@@ -1,0 +1,106 @@
+rules_version = '2';
+
+// ======================================================================
+//  Firestore Security Rules — Lịch trực Mùa Đông Ấm 2026
+//  ★ SỬA EMAIL ADMIN Ở DÒNG adminEmail() BÊN DƯỚI cho trùng 100%
+//    với ADMIN_EMAIL trong file index.html ★
+//  Cách dùng: Firebase Console → Firestore Database → Rules → dán → Publish
+// ======================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ★★★ EMAIL ADMIN — SỬA TẠI ĐÂY ★★★
+    function adminEmail() {
+      return "gidur783@gmail.com";
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == adminEmail().lower();
+    }
+
+    // Key của ô hợp lệ: {shiftId}_{locId}_{day}_{slotIndex}
+    // Ví dụ: ca1_abcd_T2_0 — kiểm tra lỏng theo mẫu để khi bạn thêm ca/địa điểm
+    // trong config JS thì Rules vẫn chạy, không phải sửa lại Rules.
+    function isCellKey(k) {
+      return k is string
+        && k.matches('^[a-z0-9]+_[a-z0-9]+_T[2-6]_[0-4]$');
+    }
+
+    // Tập key bị thay đổi trong lần ghi này
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Sinh viên ĐĂNG KÝ 1 ô:
+    // - chỉ đổi đúng 2 field: ô đó + lastKey, và lastKey phải bằng key của ô
+    // - ô cũ phải đang trống (null hoặc chưa tồn tại) → không ghi đè được
+    // - giá trị mới phải mang uid + email của chính người đang đăng nhập
+    function isValidRegister() {
+      let k = request.resource.data.lastKey;
+      return isCellKey(k)
+        && changedKeys().hasOnly([k, 'lastKey'])
+        && changedKeys().size() == 2
+        && (!(k in resource.data) || resource.data[k] == null)
+        && request.resource.data[k] is map
+        && request.resource.data[k].keys().hasOnly(['uid', 'name', 'email', 'time'])
+        && request.resource.data[k].uid == request.auth.uid
+        && request.resource.data[k].email == request.auth.token.email
+        && request.resource.data[k].name is string
+        && request.resource.data[k].name.size() >= 2
+        && request.resource.data[k].name.size() <= 60
+        && request.resource.data[k].time is timestamp;
+    }
+
+    // Sinh viên HỦY 1 ô của CHÍNH MÌNH:
+    // - chỉ đổi đúng 2 field: ô đó (→ null) + lastKey
+    // - ô cũ phải mang uid của chính người đang đăng nhập
+    function isValidCancelOwn() {
+      let k = request.resource.data.lastKey;
+      return isCellKey(k)
+        && changedKeys().hasOnly([k, 'lastKey'])
+        && changedKeys().size() == 2
+        && (k in resource.data)
+        && resource.data[k] is map
+        && resource.data[k].uid == request.auth.uid
+        && request.resource.data[k] == null;
+    }
+
+    match /schedules/main {
+      // Ai cũng xem được bảng (kể cả chưa đăng nhập) — đúng 1 lượt đọc
+      allow get, list: if true;
+
+      // Tạo document lần đầu: chỉ Admin (nút "Khởi tạo bảng" trong web),
+      // và trạng thái ban đầu bắt buộc là đang MỞ đăng ký
+      allow create: if isAdmin()
+        && request.resource.data.locked == false;
+
+      // Cập nhật:
+      allow update: if
+        // (A) Admin: toàn quyền — khóa/mở bảng, xóa bất kỳ ô nào, sửa mọi field
+        isAdmin()
+        ||
+        // (B) Sinh viên: bảng CHƯA khóa ở cả trước và sau khi ghi,
+        //     và chỉ được đăng ký ô trống cho mình hoặc hủy ô của mình
+        (
+          isSignedIn()
+          && resource.data.locked == false
+          && request.resource.data.locked == false
+          && (isValidRegister() || isValidCancelOwn())
+        );
+
+      // Không ai được xóa cả document
+      allow delete: if false;
+    }
+
+    // Mọi collection / document khác: chặn hết
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
