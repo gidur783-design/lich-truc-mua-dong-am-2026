@@ -119,7 +119,7 @@
     <div class="table-wrap bg-white rounded-xl shadow border border-red-200 mt-3">
       <table class="grid text-sm" id="eventTable" aria-label="Bảng đăng kí"></table>
     </div>
-    <p class="text-xs text-gray-500 mt-3 text-center">Ô đăng kí hiện danh sách người đã giữ chỗ. Tên của bạn được tô xanh lá — bấm ✕ cạnh tên mình để hủy.</p>
+    <p id="evHint" class="text-xs text-gray-500 mt-3 text-center">💡 Bấm vào ô còn trống để đăng ký. Di chuột vào tên của bạn để hiện nút × nếu muốn hủy đăng ký.</p>
   </section>
 
   <!-- ============ VIEW: TRÌNH DỰNG BẢNG (Admin) ============ -->
@@ -523,7 +523,7 @@ function renderEvent() {
   $("evAdminBar").classList.toggle("hidden", !isAdmin());
   $("btnToggleLock").textContent = locked ? "Mở đăng ký" : "Khóa đăng ký";
   $("evHint").classList.toggle("hidden", !currentUser || locked);
-
+  // (phần tử evHint luôn tồn tại trong HTML — xem viewEvent)
   // Hàng tiêu đề (dòng đầu): nếu chỉ có đúng 1 ô chữ head có nội dung
   // → tự động gộp ngang bằng TỔNG số cột của bảng (colspan = cols)
   let titleCol = -1;
