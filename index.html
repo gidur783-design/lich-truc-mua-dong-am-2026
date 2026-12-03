@@ -970,6 +970,8 @@ $("btnExport").addEventListener("click", () => {
 let edSlotFields = {};        // key -> { cap, regs } của các ô slot trong bản nháp
 let edOriginalSlotKeys = new Set();
 let edRange = null;           // vùng ô đang chọn { r1, c1, r2, c2 } (kéo chuột như Excel)
+let edAnchor = { r: 0, c: 0 }; // ô neo khi mở rộng vùng chọn bằng Shift+mũi tên
+let edFocus = { r: 0, c: 0 };  // đầu di động của vùng chọn khi Shift+mũi tên
 
 $("btnEditGrid").addEventListener("click", openEditor);
 $("btnBackFromEditor").addEventListener("click", () => { ed = null; showView("event"); renderEvent(); });
@@ -994,6 +996,7 @@ function openEditor() {
     }
   }
   edSel = { r: 0, c: 0 };
+  edAnchor = { r: 0, c: 0 }; edFocus = { r: 0, c: 0 };
   edRange = null;
   undoStack = []; redoStack = [];
   $("edEventTitle").textContent = data.title || "";
@@ -1090,6 +1093,7 @@ $("editorTable").addEventListener("click", (e) => {
   const td = e.target.closest("td");
   if (!td) return;
   edSel = { r: +td.dataset.r, c: +td.dataset.c };
+  edAnchor = { ...edSel }; edFocus = { ...edSel };
   edRange = { r1: edSel.r, c1: edSel.c, r2: edSel.r, c2: edSel.c };
   renderEditor();
   syncEditorInputs();
@@ -1218,7 +1222,9 @@ function openCellEditor(initial) {
   inp.style.width = trr.width + "px";
   inp.style.height = trr.height + "px";
   cellEditing = { r: edSel.r, c: edSel.c };
-  inp.focus(); inp.select();
+  inp.focus();
+  if (initial !== undefined) inp.setSelectionRange(inp.value.length, inp.value.length);
+  else inp.select();
 }
 function closeCellEditor(commit) {
   if (!cellEditing) return;
@@ -1977,11 +1983,20 @@ document.addEventListener("keydown", (e) => {
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   const grid = ed.grid;
   const ctrl = e.ctrlKey || e.metaKey;
-  const move = (dr, dc) => {
+  const move = (dr, dc, extend = false) => {
     e.preventDefault();
+    if (extend) {
+      const r = Math.max(0, Math.min(grid.rows - 1, edFocus.r + dr));
+      const c = Math.max(0, Math.min(grid.cols - 1, edFocus.c + dc));
+      edFocus = anchorOf(grid, r, c);
+      edRange = { r1: Math.min(edAnchor.r, edFocus.r), c1: Math.min(edAnchor.c, edFocus.c), r2: Math.max(edAnchor.r, edFocus.r), c2: Math.max(edAnchor.c, edFocus.c) };
+      renderEditor(); syncEditorInputs();
+      return;
+    }
     let r = Math.max(0, Math.min(grid.rows - 1, edSel.r + dr));
     let c = Math.max(0, Math.min(grid.cols - 1, edSel.c + dc));
     const a = anchorOf(grid, r, c); edSel = a;
+    edAnchor = { ...a }; edFocus = { ...a };
     edRange = { r1: a.r, c1: a.c, r2: a.r, c2: a.c };
     renderEditor(); syncEditorInputs();
   };
@@ -1993,10 +2008,10 @@ document.addEventListener("keydown", (e) => {
   else if (ctrl && e.key.toLowerCase() === "c") { e.preventDefault(); copyRange(false); }
   else if (ctrl && e.key.toLowerCase() === "x") { e.preventDefault(); copyRange(true); }
   else if (ctrl && e.key.toLowerCase() === "v") { if (clipBuffer) { e.preventDefault(); pasteBuffer(); } }
-  else if (e.key === "ArrowUp") move(-1, 0);
-  else if (e.key === "ArrowDown") move(1, 0);
-  else if (e.key === "ArrowLeft") move(0, -1);
-  else if (e.key === "ArrowRight") move(0, 1);
+  else if (e.key === "ArrowUp") move(-1, 0, e.shiftKey);
+  else if (e.key === "ArrowDown") move(1, 0, e.shiftKey);
+  else if (e.key === "ArrowLeft") move(0, -1, e.shiftKey);
+  else if (e.key === "ArrowRight") move(0, 1, e.shiftKey);
   else if (e.key === "Tab") move(0, e.shiftKey ? -1 : 1);
   else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); openCellEditor(); }
   else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); clearRangeContent(); }
