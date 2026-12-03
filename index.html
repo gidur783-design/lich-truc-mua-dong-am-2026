@@ -34,7 +34,7 @@
   .btn-del:hover { background: #991b1b; }
 
   /* Editor */
-  table.editor td { cursor: pointer; height: 44px; }
+  table.editor td { cursor: pointer; }
   table.editor td:hover { outline: 2px solid #fca5a5; outline-offset: -2px; }
   table.editor td.selected { outline: 3px solid #dc2626 !important; outline-offset: -3px; background: #fef2f2; }
 table.editor td.in-range { background: #eff6ff !important; box-shadow: inset 0 0 0 2px #2563eb; }
@@ -1045,9 +1045,10 @@ function renderEditor() {
     htr.appendChild(th);
   }
   table.appendChild(htr);
+  const rowHeightAt = (i) => grid.rowH?.[i] || 32;
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
-    if (grid.rowH?.[r]) tr.style.height = grid.rowH[r] + "px";
+    tr.style.height = rowHeightAt(r) + "px";
     const nth = document.createElement("th");
     nth.className = "hdr" + (edRange && r >= edRange.r1 && r <= edRange.r2 ? " hdr-on" : "");
     nth.dataset.h = "row"; nth.dataset.r = r;
@@ -1058,7 +1059,11 @@ function renderEditor() {
       const m = mergeAt(grid, r, c);
       const cell = getCell(grid, r, c);
       const td = document.createElement("td");
-      if (m) { td.rowSpan = m.rs; td.colSpan = m.cs; }
+      if (m) {
+        td.rowSpan = m.rs; td.colSpan = m.cs;
+        // Ô gộp phải cao bằng TỔNG các dòng bị gộp (như Excel) — đặt tường minh để trình duyệt không ép về 1 dòng
+        if (m.rs > 1) { let hh = 0; for (let i = 0; i < m.rs; i++) hh += rowHeightAt(r + i); td.style.height = hh + "px"; }
+      }
       td.dataset.r = r; td.dataset.c = c;
       if (edSel.r === r && edSel.c === c) td.classList.add("selected");
       if (edRange && r >= edRange.r1 && r <= edRange.r2 && c >= edRange.c1 && c <= edRange.c2) td.classList.add("in-range");
@@ -1070,8 +1075,8 @@ function renderEditor() {
         td.innerHTML = `<div class="text-green-800 font-bold text-xs">Ô ĐK — tối đa ${f.cap} người</div><div class="text-xs text-gray-500">đã có ${n} người${f.preset ? ` (có sẵn: ${esc(f.preset)})` : ""}</div>`;
       } else {
         td.textContent = fmtVal(cellDisplayValue(grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], r, c));
-        if (cell.head) td.className = "cell-head";
-        else if (cell.bold) td.className = "cell-bold";
+        if (cell.head) td.classList.add("cell-head");
+        else if (cell.bold) td.classList.add("cell-bold");
         applyCellStyle(td, cell);
       }
       tr.appendChild(td);
@@ -1820,19 +1825,22 @@ $("inputImportFile").addEventListener("change", () => {
 });
 
 /* Kéo thả file Excel thẳng vào trình dựng bảng (như file tham chiếu) */
-let edDragDepth = 0;
-$("viewEditor").addEventListener("dragenter", (e) => { e.preventDefault(); edDragDepth++; $("edDropOverlay").classList.remove("hidden"); });
-$("viewEditor").addEventListener("dragover", (e) => e.preventDefault());
-$("viewEditor").addEventListener("dragleave", () => { edDragDepth = Math.max(0, edDragDepth - 1); if (!edDragDepth) $("edDropOverlay").classList.add("hidden"); });
+function hideDropOverlay() { $("edDropOverlay").classList.add("hidden"); }
+function isFileDrag(e) { return [...(e.dataTransfer?.types || [])].includes("Files"); }
+$("viewEditor").addEventListener("dragenter", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); $("edDropOverlay").classList.remove("hidden"); });
+$("viewEditor").addEventListener("dragover", (e) => { if (isFileDrag(e)) e.preventDefault(); });
 $("viewEditor").addEventListener("drop", (e) => {
+  if (!isFileDrag(e)) return;
   e.preventDefault();
-  edDragDepth = 0;
-  $("edDropOverlay").classList.add("hidden");
+  hideDropOverlay();
   const f = e.dataTransfer?.files?.[0];
   if (!f) return;
   if (/\.(xlsx|xls)$/i.test(f.name)) { openImport("editor"); processImportFile(f); }
   else toast("Hãy thả file Excel (.xlsx / .xls).", "warn");
 });
+window.addEventListener("drop", hideDropOverlay);
+window.addEventListener("dragend", hideDropOverlay);
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) hideDropOverlay(); });
 
 $("btnDoImport").addEventListener("click", async () => {
   if (isBusy) return;
