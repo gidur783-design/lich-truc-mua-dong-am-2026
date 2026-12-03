@@ -1142,11 +1142,13 @@ $("editorTable").addEventListener("mousedown", (e) => {
       if (e.clientX >= rect.right - 7) { pushUndo(); ensureColW(); resizeCtx = { type: "col", idx: c, start: e.clientX, w: ed.grid.colW[c] }; e.preventDefault(); return; }
       edSel = { r: 0, c };
       edRange = { r1: 0, c1: c, r2: ed.grid.rows - 1, c2: c };
+      dragSel = { r: 0, c };
     } else {
       const r = +th.dataset.r;
       if (e.clientY >= rect.bottom - 7) { pushUndo(); ensureRowH(); resizeCtx = { type: "row", idx: r, start: e.clientY, w: ed.grid.rowH[r] }; e.preventDefault(); return; }
       edSel = { r, c: 0 };
       edRange = { r1: r, c1: 0, r2: r, c2: ed.grid.cols - 1 };
+      dragSel = { r, c: 0 };
     }
     paintRange(); syncEditorInputs();
     return;
@@ -1183,6 +1185,22 @@ $("editorTable").addEventListener("mousemove", (e) => {
     if (resizeCtx.type === "col") { ed.grid.colW[resizeCtx.idx] = nv; applyColW(); }
     else { ed.grid.rowH[resizeCtx.idx] = nv; const tr = $("editorTable").querySelectorAll("tr")[resizeCtx.idx + 1]; if (tr) tr.style.height = nv + "px"; }
     return;
+  }
+  if (dragSel) {
+    const thR = e.target.closest('th[data-h="row"]');
+    if (thR) {
+      const r = +thR.dataset.r;
+      edRange = { r1: Math.min(dragSel.r, r), c1: 0, r2: Math.max(dragSel.r, r), c2: ed.grid.cols - 1 };
+      paintRange(); syncEditorInputs();
+      return;
+    }
+    const thC = e.target.closest('th[data-h="col"]');
+    if (thC) {
+      const c = +thC.dataset.c;
+      edRange = { r1: 0, c1: Math.min(dragSel.c, c), r2: ed.grid.rows - 1, c2: Math.max(dragSel.c, c) };
+      paintRange(); syncEditorInputs();
+      return;
+    }
   }
   const td = e.target.closest("td");
   if (dragSel && td) {
