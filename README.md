@@ -1,18 +1,19 @@
-# Lịch trực Mùa Đông Ấm năm 2026
+# Web Đăng Kí Tình Nguyện — Khoa Sinh Học, ĐH Sư Phạm Hà Nội 2
 
-Web đăng ký lịch trực sinh viên — realtime, chống ghi đè bằng Firestore Transaction.
+Nền tảng đăng kí tình nguyện nhiều mục, realtime, chống tranh chấp bằng Firestore Transaction.
 Chạy miễn phí: GitHub + Vercel + Firebase Spark.
+
+## Cách dùng
+- **Sinh viên:** mở web → chọn mục đang mở → đăng nhập Google → bấm "+ Đăng ký" ở ô còn chỗ.
+- **Admin** (email khai trong `index.html` / `firestore.rules`): tạo mục mới, dựng bảng tự do kiểu Excel
+  (thêm/xóa dòng-cột, gộp ô, đặt ô chữ / ô đăng kí kèm số người tối đa), khóa/mở từng mục,
+  xóa đăng kí sai, xuất Excel kết quả từng mục.
 
 ## Cấu trúc
 - `index.html` — toàn bộ ứng dụng (1 file duy nhất)
-- `firestore.rules` — Firestore Security Rules (dán vào Firebase Console → Firestore → Rules)
+- `firestore.rules` — Firestore Security Rules v2 cho collection `events`
 - `vercel.json` — cấu hình deploy Vercel (static, không build)
 
-## Việc cần làm trước khi deploy
-1. Firebase Console: tạo project (Spark), bật Authentication → Google, tạo Firestore Database
-2. Đăng ký Web App trong Firebase để lấy `firebaseConfig`, dán vào `index.html`
-3. Đổi `ADMIN_EMAIL` trong `index.html` và email trong `firestore.rules` (phải trùng nhau)
-4. Thêm domain Vercel vào Firebase Authentication → Settings → Authorized domains
-
-## Deploy Vercel
-Import repo GitHub này vào Vercel → Framework: Other → Root: ./ → Deploy (không cần build command).
+## Dữ liệu (Firestore)
+Mỗi mục là 1 document `events/{eventId}`: chứa `grid` (cấu trúc bảng tự do) và 1 field
+cho mỗi ô đăng kí `r{row}_c{col}` = `{ cap, regs: { uid: { name, email, time } } }`.

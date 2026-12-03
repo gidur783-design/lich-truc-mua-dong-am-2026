@@ -1,10 +1,18 @@
 rules_version = '2';
 
 // ======================================================================
-//  Firestore Security Rules — Lịch trực Mùa Đông Ấm 2026
-//  ★ SỬA EMAIL ADMIN Ở DÒNG adminEmail() BÊN DƯỚI cho trùng 100%
-//    với ADMIN_EMAIL trong file index.html ★
-//  Cách dùng: Firebase Console → Firestore Database → Rules → dán → Publish
+//  Firestore Security Rules — Web Đăng Kí Tình Nguyện
+//  Khoa Sinh Học — Trường Đại Học Sư Phạm Hà Nội 2
+//  ★ adminEmail() phải trùng 100% với ADMIN_EMAIL trong index.html ★
+//  Firebase Console → Firestore Database → Rules → dán → Publish
+//
+//  Mô hình dữ liệu v2 (nhiều mục, bảng tự do):
+//    events/{eventId} = {
+//      title, note, locked, lastKey, createdAt,
+//      grid: { rows, cols, cells: {...}, merges: [...] },
+//      "r{row}_c{col}": { cap: <số người tối đa>,
+//                         regs: { <uid>: { name, email, time } } }  // từng ô đăng kí
+//    }
 // ======================================================================
 
 service cloud.firestore {
@@ -24,81 +32,89 @@ service cloud.firestore {
         && request.auth.token.email.lower() == adminEmail().lower();
     }
 
-    // Key của ô hợp lệ: {shiftId}_{locId}_{day}_{slotIndex}
-    // Ví dụ: ca1_abcd_T2_0 — kiểm tra lỏng theo mẫu để khi bạn thêm ca/địa điểm
-    // trong config JS thì Rules vẫn chạy, không phải sửa lại Rules.
-    function isCellKey(k) {
-      return k is string
-        && k.matches('^[a-z0-9]+_[a-z0-9]+_T[2-6]_[0-4]$');
+    // Key của ô đăng kí: r{row}_c{col}, ví dụ r1_c3
+    function isSlotKey(k) {
+      return k is string && k.matches('^r[0-9]+_c[0-9]+$');
     }
 
-    // Tập key bị thay đổi trong lần ghi này
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Sinh viên ĐĂNG KÝ 1 ô:
-    // - chỉ đổi đúng 2 field: ô đó + lastKey, và lastKey phải bằng key của ô
-    // - ô cũ phải đang trống (null hoặc chưa tồn tại) → không ghi đè được
-    // - giá trị mới phải mang uid + email của chính người đang đăng nhập
-    function isValidRegister() {
-      let k = request.resource.data.lastKey;
-      return isCellKey(k)
-        && changedKeys().hasOnly([k, 'lastKey'])
-        && changedKeys().size() == 2
-        && (!(k in resource.data) || resource.data[k] == null)
-        && request.resource.data[k] is map
-        && request.resource.data[k].keys().hasOnly(['uid', 'name', 'email', 'time'])
-        && request.resource.data[k].uid == request.auth.uid
-        && request.resource.data[k].email == request.auth.token.email
-        && request.resource.data[k].name is string
-        && request.resource.data[k].name.size() >= 2
-        && request.resource.data[k].name.size() <= 60
-        && request.resource.data[k].time is timestamp;
+    // Kiểm tra thay đổi regs (map uid -> {name,email,time}) của 1 ô:
+    // chỉ được thêm đúng entry của chính mình (đăng kí)
+    // hoặc gỡ đúng entry của chính mình (hủy) — không đụng được entry người khác.
+    function isValidRegsChange(k) {
+      let oldRegs = resource.data[k].regs;
+      let newRegs = request.resource.data[k].regs;
+      let uid = request.auth.uid;
+      return oldRegs is map
+        && newRegs is map
+        && newRegs.diff(oldRegs).affectedKeys().hasOnly([uid])
+        && (
+          // ĐĂNG KÍ: thêm đúng uid của mình, chưa từng có, chưa vượt cap
+          (
+            !(uid in oldRegs)
+            && (uid in newRegs)
+            && newRegs.size() == oldRegs.size() + 1
+            && newRegs.size() <= resource.data[k].cap
+            && newRegs[uid].keys().hasOnly(['name', 'email', 'time'])
+            && newRegs[uid].email == request.auth.token.email
+            && newRegs[uid].name is string
+            && newRegs[uid].name.size() >= 2
+            && newRegs[uid].name.size() <= 60
+            && newRegs[uid].time is timestamp
+          )
+          ||
+          // HỦY: gỡ đúng uid của mình
+          (
+            (uid in oldRegs)
+            && !(uid in newRegs)
+            && newRegs.size() == oldRegs.size() - 1
+          )
+        );
     }
 
-    // Sinh viên HỦY 1 ô của CHÍNH MÌNH:
-    // - chỉ đổi đúng 2 field: ô đó (→ null) + lastKey
-    // - ô cũ phải mang uid của chính người đang đăng nhập
-    function isValidCancelOwn() {
+    // Sinh viên thay đổi 1 ô đăng kí:
+    // - chỉ đổi đúng 2 field cấp cao nhất: ô đó + lastKey, và lastKey = key của ô
+    // - cap của ô không đổi, field ô chỉ chứa {cap, regs}
+    function isValidStudentUpdate() {
       let k = request.resource.data.lastKey;
-      return isCellKey(k)
+      return isSlotKey(k)
         && changedKeys().hasOnly([k, 'lastKey'])
         && changedKeys().size() == 2
         && (k in resource.data)
-        && resource.data[k] is map
-        && resource.data[k].uid == request.auth.uid
-        && request.resource.data[k] == null;
+        && (k in request.resource.data)
+        && request.resource.data[k].keys().hasOnly(['cap', 'regs'])
+        && request.resource.data[k].cap == resource.data[k].cap
+        && isValidRegsChange(k);
     }
 
-    match /schedules/main {
-      // Ai cũng xem được bảng (kể cả chưa đăng nhập) — đúng 1 lượt đọc
+    match /events/{eventId} {
+      // Ai cũng xem được (kể cả chưa đăng nhập)
       allow get, list: if true;
 
-      // Tạo document lần đầu: chỉ Admin (nút "Khởi tạo bảng" trong web),
-      // và trạng thái ban đầu bắt buộc là đang MỞ đăng ký
+      // Tạo / xóa mục: chỉ Admin
       allow create: if isAdmin()
         && request.resource.data.locked == false;
+      allow delete: if isAdmin();
 
       // Cập nhật:
       allow update: if
-        // (A) Admin: toàn quyền — khóa/mở bảng, xóa bất kỳ ô nào, sửa mọi field
+        // (A) Admin: toàn quyền — dựng/sửa bảng, khóa/mở, xóa đăng kí bất kỳ
         isAdmin()
         ||
-        // (B) Sinh viên: bảng CHƯA khóa ở cả trước và sau khi ghi,
-        //     và chỉ được đăng ký ô trống cho mình hoặc hủy ô của mình
+        // (B) Sinh viên: mục CHƯA khóa ở cả trước và sau khi ghi,
+        //     và chỉ đăng kí/hủy đúng ô của mình theo luật ở trên
         (
           isSignedIn()
           && resource.data.locked == false
           && request.resource.data.locked == false
-          && (isValidRegister() || isValidCancelOwn())
+          && isValidStudentUpdate()
         );
-
-      // Không ai được xóa cả document
-      allow delete: if false;
     }
 
-    // Mọi collection / document khác: chặn hết
+    // Mọi collection / document khác (kể cả schedules cũ của v1): chặn hết
     match /{document=**} {
       allow read, write: if false;
     }
