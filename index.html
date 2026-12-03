@@ -37,6 +37,8 @@
   table.editor td { cursor: pointer; height: 44px; }
   table.editor td:hover { outline: 2px solid #fca5a5; outline-offset: -2px; }
   table.editor td.selected { outline: 3px solid #dc2626 !important; outline-offset: -3px; background: #fef2f2; }
+table.editor td.in-range { background: #eff6ff !important; box-shadow: inset 0 0 0 2px #2563eb; }
+table.editor td { cursor: cell; }
   .tool-btn { font-size: 12px; font-weight: 700; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
   .tool-btn:hover { background: #fef2f2; border-color: #fca5a5; }
   .tool-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -158,6 +160,7 @@
         <button id="edMergeRight" class="tool-btn">Gộp sang phải →</button>
         <button id="edMergeDown" class="tool-btn">Gộp xuống ↓</button>
         <button id="edUnmerge" class="tool-btn">Tách ô đã gộp</button>
+        <button id="edMergeRange" class="tool-btn">🧩 Gộp vùng chọn</button>
         <span class="flex-1"></span>
         <button id="edImport" class="tool-btn">📥 Nhập từ Excel</button>
         <button id="edUndo" class="tool-btn">↩ Hoàn tác</button>
@@ -170,7 +173,7 @@
     <div class="table-wrap bg-white rounded-xl shadow border border-red-200 mt-3">
       <table class="grid editor text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
     </div>
-    <p class="text-xs text-gray-500 mt-2">Ô đăng kí được viền xanh và ghi “Ô ĐK (tối đa N)” trong trình dựng bảng. Xóa dòng/cột hoặc đổi ô đăng kí thành ô chữ sẽ xóa luôn đăng kí đang có trong ô đó — hệ thống sẽ hỏi lại trước.</p>
+    <p class="text-xs text-gray-500 mt-2">Dùng như Excel: <b>kéo chuột qua nhiều ô</b> để chọn 1 vùng rồi bấm “🧩 Gộp vùng chọn”; <b>kéo mép phải của ô</b> để giãn độ rộng cột, <b>kéo mép dưới</b> để giãn chiều cao dòng. Ô đăng kí được viền xanh lá. Xóa dòng/cột hoặc đổi ô đăng kí thành ô chữ sẽ xóa luôn đăng kí đang có trong ô đó — hệ thống sẽ hỏi lại trước.</p>
   </section>
 </main>
 
@@ -821,6 +824,7 @@ $("btnExport").addEventListener("click", () => {
 /* ================= TRÌNH DỰNG BẢNG (EDITOR) ================= */
 let edSlotFields = {};        // key -> { cap, regs } của các ô slot trong bản nháp
 let edOriginalSlotKeys = new Set();
+let edRange = null;           // vùng ô đang chọn { r1, c1, r2, c2 } (kéo chuột như Excel)
 
 $("btnEditGrid").addEventListener("click", openEditor);
 $("btnBackFromEditor").addEventListener("click", () => { ed = null; showView("event"); renderEvent(); });
@@ -845,6 +849,7 @@ function openEditor() {
     }
   }
   edSel = { r: 0, c: 0 };
+  edRange = null;
   undoStack = []; redoStack = [];
   $("edEventTitle").textContent = data.title || "";
   showView("editor");
@@ -883,6 +888,7 @@ function renderEditor() {
       if (m) { td.rowSpan = m.rs; td.colSpan = m.cs; }
       td.dataset.r = r; td.dataset.c = c;
       if (edSel.r === r && edSel.c === c) td.classList.add("selected");
+      if (edRange && r >= edRange.r1 && r <= edRange.r2 && c >= edRange.c1 && c <= edRange.c2) td.classList.add("in-range");
       if (cell.t === "slot") {
         const f = edSlotFields[fieldKeyFor(cell, r, c)] || { cap: 5, regs: {} };
         const n = slotCount(f);
@@ -901,11 +907,130 @@ function renderEditor() {
 }
 
 $("editorTable").addEventListener("click", (e) => {
+  if (suppressClick) { suppressClick = false; return; }
   const td = e.target.closest("td");
   if (!td) return;
   edSel = { r: +td.dataset.r, c: +td.dataset.c };
+  edRange = { r1: edSel.r, c1: edSel.c, r2: edSel.r, c2: edSel.c };
   renderEditor();
   syncEditorInputs();
+});
+
+/* --- Chuột kiểu Excel: kéo chọn vùng + kéo giãn cột/dòng --- */
+let dragSel = null, resizeCtx = null, suppressClick = false;
+function paintRange() {
+  $("editorTable").querySelectorAll("td").forEach(td => {
+    const r = +td.dataset.r, c = +td.dataset.c;
+    td.classList.toggle("selected", edSel.r === r && edSel.c === c);
+    td.classList.toggle("in-range", !!edRange && r >= edRange.r1 && r <= edRange.r2 && c >= edRange.c1 && c <= edRange.c2);
+  });
+}
+function ensureColW() {
+  const grid = ed.grid;
+  if (Array.isArray(grid.colW) && grid.colW.length === grid.cols) return;
+  const cols = $("editorTable").querySelectorAll("col");
+  grid.colW = Array.from({ length: grid.cols }, (_, i) => Math.round(cols[i]?.getBoundingClientRect().width) || 120);
+}
+function ensureRowH() {
+  const grid = ed.grid;
+  if (Array.isArray(grid.rowH) && grid.rowH.length === grid.rows) return;
+  const trs = $("editorTable").querySelectorAll("tr");
+  grid.rowH = Array.from({ length: grid.rows }, (_, i) => Math.round(trs[i]?.getBoundingClientRect().height) || 30);
+}
+function applyColW() {
+  const grid = ed.grid, total = grid.colW.reduce((a, b) => a + b, 0) || 1;
+  $("editorTable").querySelectorAll("col").forEach((col, i) => { col.style.width = `${(grid.colW[i] / total) * 100}%`; });
+}
+$("editorTable").addEventListener("mousedown", (e) => {
+  const td = e.target.closest("td");
+  if (!td || !ed) return;
+  const r = +td.dataset.r, c = +td.dataset.c;
+  const rect = td.getBoundingClientRect();
+  const m = mergeAt(ed.grid, r, c);
+  if (e.clientX >= rect.right - 7) {
+    pushUndo(); ensureColW();
+    const idx = Math.min(c + (m?.cs || 1) - 1, ed.grid.cols - 1);
+    resizeCtx = { type: "col", idx, start: e.clientX, w: ed.grid.colW[idx] };
+    e.preventDefault(); return;
+  }
+  if (e.clientY >= rect.bottom - 7) {
+    pushUndo(); ensureRowH();
+    const idx = Math.min(r + (m?.rs || 1) - 1, ed.grid.rows - 1);
+    resizeCtx = { type: "row", idx, start: e.clientY, w: ed.grid.rowH[idx] };
+    e.preventDefault(); return;
+  }
+  dragSel = { r, c };
+  edSel = { r, c };
+  edRange = { r1: r, c1: c, r2: r, c2: c };
+  paintRange(); syncEditorInputs();
+});
+$("editorTable").addEventListener("mousemove", (e) => {
+  if (!ed) return;
+  if (resizeCtx) {
+    const d = resizeCtx.type === "col" ? e.clientX - resizeCtx.start : e.clientY - resizeCtx.start;
+    const nv = resizeCtx.type === "col"
+      ? Math.min(600, Math.max(40, Math.round(resizeCtx.w + d)))
+      : Math.min(400, Math.max(20, Math.round(resizeCtx.w + d)));
+    if (resizeCtx.type === "col") { ed.grid.colW[resizeCtx.idx] = nv; applyColW(); }
+    else { ed.grid.rowH[resizeCtx.idx] = nv; const tr = $("editorTable").querySelectorAll("tr")[resizeCtx.idx]; if (tr) tr.style.height = nv + "px"; }
+    return;
+  }
+  const td = e.target.closest("td");
+  if (dragSel && td) {
+    const r = +td.dataset.r, c = +td.dataset.c;
+    const m = mergeAt(ed.grid, r, c);
+    const r2 = m ? m.r + m.rs - 1 : r, c2 = m ? m.c + m.cs - 1 : c;
+    edRange = { r1: Math.min(dragSel.r, r), c1: Math.min(dragSel.c, c), r2: Math.max(dragSel.r, r2), c2: Math.max(dragSel.c, c2) };
+    paintRange();
+    return;
+  }
+  if (td) {
+    const rect = td.getBoundingClientRect();
+    td.style.cursor = e.clientX >= rect.right - 7 ? "ew-resize" : e.clientY >= rect.bottom - 7 ? "ns-resize" : "cell";
+  }
+});
+document.addEventListener("mouseup", () => {
+  if (resizeCtx) { resizeCtx = null; suppressClick = true; renderEditor(); syncEditorInputs(); }
+  else if (dragSel) { dragSel = null; suppressClick = true; }
+});
+
+/* --- Gộp cả vùng chọn (như Excel) --- */
+$("edMergeRange").addEventListener("click", () => {
+  if (!edRange) return toast("Hãy kéo chuột chọn một vùng ô trước.", "warn");
+  let { r1, c1, r2, c2 } = edRange;
+  if (r1 === r2 && c1 === c2) return toast("Vùng chọn chỉ có 1 ô — hãy kéo chọn nhiều ô hơn.", "warn");
+  // Mở rộng vùng để không cắt ngang ô đã gộp sẵn
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const m of ed.grid.merges) {
+      const overlap = m.r <= r2 && m.r + m.rs - 1 >= r1 && m.c <= c2 && m.c + m.cs - 1 >= c1;
+      const inside = m.r >= r1 && m.c >= c1 && m.r + m.rs - 1 <= r2 && m.c + m.cs - 1 <= c2;
+      if (overlap && !inside) { r1 = Math.min(r1, m.r); c1 = Math.min(c1, m.c); r2 = Math.max(r2, m.r + m.rs - 1); c2 = Math.max(c2, m.c + m.cs - 1); changed = true; }
+    }
+  }
+  let hasRegs = false, hasContent = false;
+  for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+    if (r === r1 && c === c1) continue;
+    const cell = ed.grid.cells[keyOf(r, c)];
+    if (!cell) continue;
+    if (cell.t === "slot") { hasContent = true; const f = edSlotFields[fieldKeyFor(cell, r, c)]; if (f && Object.keys(f.regs || {}).length) hasRegs = true; }
+    else if (cell.text) hasContent = true;
+  }
+  if ((hasRegs || hasContent) && !confirm("Trong vùng chọn có ô chứa nội dung/đăng kí (ngoài ô góc trên–trái). Gộp vùng sẽ XÓA nội dung đó khi lưu. Tiếp tục?")) return;
+  pushUndo();
+  ed.grid.merges = ed.grid.merges.filter(m => !(m.r <= r2 && m.r + m.rs - 1 >= r1 && m.c <= c2 && m.c + m.cs - 1 >= c1));
+  for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+    if (r === r1 && c === c1) continue;
+    const cell = ed.grid.cells[keyOf(r, c)];
+    if (cell?.t === "slot") delete edSlotFields[fieldKeyFor(cell, r, c)];
+    delete ed.grid.cells[keyOf(r, c)];
+  }
+  ed.grid.merges.push({ r: r1, c: c1, rs: r2 - r1 + 1, cs: c2 - c1 + 1 });
+  edSel = { r: r1, c: c1 };
+  edRange = { r1, c1, r2, c2 };
+  renderEditor(); syncEditorInputs();
+  toast(`Đã gộp vùng ${r2 - r1 + 1} dòng × ${c2 - c1 + 1} cột. Nhớ bấm Lưu.`);
 });
 
 function syncEditorInputs() {
@@ -973,6 +1098,7 @@ function remapKeys(map, fn) {
   return out;
 }
 function transformGrid(fn, mergeFn) {
+  edRange = null;   // tọa độ vùng chọn cũ không còn đúng sau khi thêm/xóa dòng/cột
   // Chỉ dịch chuyển Ô (ID slot đi theo ô); field đăng kí khóa theo s_<id> nên giữ nguyên.
   ed.grid.cells = remapKeys(ed.grid.cells, fn);
   ed.grid.merges = ed.grid.merges.map(mergeFn).filter(Boolean);
@@ -1084,6 +1210,7 @@ $("edTemplate").addEventListener("click", () => {
   if (!confirm("Nạp mẫu lịch trực sẽ THAY bảng nháp hiện tại (đúng cấu trúc Excel của Khoa: 4 ca × 3 địa điểm × 5 thứ, mỗi ô 5 dòng slot). Tiếp tục?")) return;
   pushUndo();
   ed.grid = templateGrid();
+  edRange = null;
   edSlotFields = {};
   for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++) {
     const cell = ed.grid.cells[keyOf(r, c)];
