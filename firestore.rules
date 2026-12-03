@@ -43,6 +43,13 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // Ô slot có thể chứa "preset": tên có sẵn nhập từ Excel (Admin đặt).
+    // preset tính là 1 người đã chiếm chỗ; sinh viên không bao giờ được đổi preset.
+    function presetCount(k) {
+      return (resource.data[k].get('preset', '') is string
+        && resource.data[k].get('preset', '') != '') ? 1 : 0;
+    }
+
     // Kiểm tra thay đổi regs (map uid -> {name,email,time}) của 1 ô:
     // chỉ được thêm đúng entry của chính mình (đăng kí)
     // hoặc gỡ đúng entry của chính mình (hủy) — không đụng được entry người khác.
@@ -59,7 +66,7 @@ service cloud.firestore {
             !(uid in oldRegs)
             && (uid in newRegs)
             && newRegs.size() == oldRegs.size() + 1
-            && newRegs.size() <= resource.data[k].cap
+            && newRegs.size() + presetCount(k) <= resource.data[k].cap
             && newRegs[uid].keys().hasOnly(['name', 'email', 'time'])
             && newRegs[uid].email == request.auth.token.email
             && newRegs[uid].name is string
@@ -87,8 +94,9 @@ service cloud.firestore {
         && changedKeys().size() == 2
         && (k in resource.data)
         && (k in request.resource.data)
-        && request.resource.data[k].keys().hasOnly(['cap', 'regs'])
+        && request.resource.data[k].keys().hasOnly(['cap', 'regs', 'preset'])
         && request.resource.data[k].cap == resource.data[k].cap
+        && request.resource.data[k].get('preset', '') == resource.data[k].get('preset', '')
         && isValidRegsChange(k);
     }
 

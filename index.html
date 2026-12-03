@@ -14,7 +14,8 @@
   .table-wrap::-webkit-scrollbar-thumb { background: #dc2626; border-radius: 99px; }
   .table-wrap::-webkit-scrollbar-track { background: #fee2e2; }
 
-  table.grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 720px; }
+  table.grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 720px; table-layout: fixed; }
+  table.grid td { word-break: break-word; overflow-wrap: anywhere; }
   table.grid td, table.grid th { border-right: 1px solid #fecaca; border-bottom: 1px solid #fecaca; padding: 6px 8px; vertical-align: top; min-width: 110px; }
   td.cell-head { background: #b91c1c; color: #fff; font-weight: 700; text-align: center; vertical-align: middle !important; }
   td.cell-bold { font-weight: 700; }
@@ -73,7 +74,10 @@
   <section id="viewHome">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
       <h2 class="text-lg md:text-xl font-bold text-red-800">Các mục đăng kí tình nguyện</h2>
-      <button id="btnNewEvent" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg">+ Tạo mục mới (Admin)</button>
+      <div class="flex gap-2">
+        <button id="btnImportHome" class="hidden bg-green-600 hover:bg-green-500 text-white font-bold text-sm px-4 py-2 rounded-lg">📥 Nhập từ Excel (Admin)</button>
+        <button id="btnNewEvent" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg">+ Tạo mục mới (Admin)</button>
+      </div>
     </div>
     <p id="homeHint" class="text-sm text-gray-600 mb-3">Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí.</p>
     <div id="eventList" class="grid gap-3 md:grid-cols-2">
@@ -151,6 +155,8 @@
         <button id="edMergeDown" class="tool-btn">Gộp xuống ↓</button>
         <button id="edUnmerge" class="tool-btn">Tách ô đã gộp</button>
         <span class="flex-1"></span>
+        <button id="edImport" class="tool-btn">📥 Nhập từ Excel</button>
+        <button id="edUndo" class="tool-btn">↩ Hoàn tác</button>
         <button id="edTemplate" class="tool-btn">📋 Nạp mẫu lịch trực (Ca × Địa điểm × Thứ)</button>
         <button id="edSave" class="bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2 rounded-lg">💾 Lưu & đăng bảng</button>
       </div>
@@ -162,6 +168,26 @@
     <p class="text-xs text-gray-500 mt-2">Ô đăng kí được viền xanh và ghi “Ô ĐK (tối đa N)” trong trình dựng bảng. Xóa dòng/cột hoặc đổi ô đăng kí thành ô chữ sẽ xóa luôn đăng kí đang có trong ô đó — hệ thống sẽ hỏi lại trước.</p>
   </section>
 </main>
+
+<!-- ============ MODAL NHẬP EXCEL ============ -->
+<div id="modalImport" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 max-h-[92vh] overflow-y-auto">
+    <h2 class="text-lg font-bold text-red-700">Nhập bảng từ file Excel</h2>
+    <p class="text-sm text-gray-600 mt-1">Chọn file <b>.xlsx</b> — web tự nhận diện hàng tiêu đề (Ca trực / Địa điểm / Thứ…), các ô gộp, và biến các ô ở cột Thứ thành ô đăng kí. Ô nào trong Excel đã có tên, tên đó được giữ làm <b>tên có sẵn</b>.</p>
+    <input id="inputImportFile" type="file" accept=".xlsx,.xls" class="mt-4 w-full text-sm border-2 border-dashed border-gray-300 rounded-lg px-3 py-3" />
+    <div id="importSheetBox" class="hidden mt-4">
+      <label class="block text-sm font-bold mb-1" for="inputImportName">Tên mục</label>
+      <input id="inputImportName" type="text" maxlength="120" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+      <p class="text-sm font-bold mt-4 mb-1">Chọn trang tính (sheet) để nhập:</p>
+      <div id="importSheetList" class="flex flex-col gap-1.5 text-sm"></div>
+      <p id="importReport" class="text-xs text-gray-500 mt-3 whitespace-pre-line"></p>
+    </div>
+    <div class="flex gap-2 mt-5">
+      <button id="btnCancelImport" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
+      <button id="btnDoImport" class="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2.5 rounded-lg" disabled>Nhập bảng</button>
+    </div>
+  </div>
+</div>
 
 <!-- ============ MODAL TẠO MỤC ============ -->
 <div id="modalEvent" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
@@ -299,6 +325,10 @@ function getCell(grid, r, c) {
   const a = anchorOf(grid, r, c);
   return grid.cells[keyOf(a.r, a.c)] || { t: "text", text: "", bold: false, head: false };
 }
+function slotCount(f) {
+  if (!f) return 0;
+  return (f.preset ? 1 : 0) + (f.regs ? Object.keys(f.regs).length : 0);
+}
 function slotStats(data) {
   // Tổng số chỗ và số người đã đăng kí của 1 mục
   let cap = 0, filled = 0;
@@ -311,7 +341,7 @@ function slotStats(data) {
     if (cell?.t === "slot") {
       const f = data[keyOf(r, c)];
       cap += f?.cap || 0;
-      filled += f?.regs ? Object.keys(f.regs).length : 0;
+      filled += slotCount(f);
     }
   }
   return { cap, filled };
@@ -319,23 +349,31 @@ function slotStats(data) {
 
 /* Mẫu lịch trực truyền thống: Ca × Địa điểm × Thứ, mỗi ô tối đa 5 người */
 function templateGrid() {
-  const shifts = [["Ca 1", "8h - 9h30"], ["Ca 2", "9h30 - 11h"]];
+  // Đúng cấu trúc file Excel thật của Khoa: 4 ca x 3 địa điểm x 5 thứ,
+  // mỗi (địa điểm + thứ) có 5 DÒNG slot riêng, mỗi dòng chứa tối đa 1 người.
+  const shifts = ["Ca 1 (8h-9h30)", "Ca 2 (9h30-11h)", "Ca 3 (13h30 - 15h30)", "Ca 4 (15h30-17h30)"];
   const locs = ["Giảng đường ABCD", "KTX", "Giảng đường E"];
   const days = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6"];
-  const g = emptyGrid(1 + shifts.length * locs.length, 2 + days.length);
+  const SLOTS = 5;
+  const g = emptyGrid(1 + shifts.length * locs.length * SLOTS, 2 + days.length);
   const setText = (r, c, text, head = false, bold = false) => { g.cells[keyOf(r, c)] = { t: "text", text, head, bold }; };
   setText(0, 0, "Ca trực", true); setText(0, 1, "Địa điểm", true);
   days.forEach((d, i) => setText(0, 2 + i, d, true));
   let row = 1;
-  for (const [label, time] of shifts) {
-    const start = row;
+  for (const shift of shifts) {
+    const shiftStart = row;
     for (const loc of locs) {
+      const locStart = row;
       setText(row, 1, loc, false, true);
-      for (let i = 0; i < days.length; i++) g.cells[keyOf(row, 2 + i)] = { t: "slot" };
-      row++;
+      for (let i = 0; i < SLOTS; i++) {
+        for (let d = 0; d < days.length; d++) g.cells[keyOf(row, 2 + d)] = { t: "slot" };
+        row++;
+      }
+      if (SLOTS > 1) g.merges.push({ r: locStart, c: 1, rs: SLOTS, cs: 1 });
     }
-    setText(start, 0, `${label} (${time})`, false, true);
-    if (locs.length > 1) g.merges.push({ r: start, c: 0, rs: locs.length, cs: 1 });
+    setText(shiftStart, 0, shift, false, true);
+    const shiftRows = locs.length * SLOTS;
+    if (shiftRows > 1) g.merges.push({ r: shiftStart, c: 0, rs: shiftRows, cs: 1 });
   }
   return g;
 }
@@ -399,6 +437,7 @@ onAuthStateChanged(auth, (user) => {
   $("userBadge").classList.toggle("hidden", !user);
   if (user) $("userBadge").textContent = `👤 ${user.displayName || ""} (${user.email})${isAdmin() ? " — ADMIN" : ""}`;
   $("btnNewEvent").classList.toggle("hidden", !isAdmin());
+  $("btnImportHome").classList.toggle("hidden", !isAdmin());
   $("homeHint").textContent = !user
     ? "Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí."
     : isAdmin() ? "Bạn là Admin — tạo mục mới hoặc bấm “Sửa bảng” trong từng mục để dựng bảng." : "Bấm vào 1 mục đang mở để đăng kí.";
@@ -482,6 +521,7 @@ function renderEvent() {
 
   const table = $("eventTable");
   table.innerHTML = "";
+  table.appendChild(colgroupFor(grid.cols));
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
     for (let c = 0; c < grid.cols; c++) {
@@ -496,18 +536,22 @@ function renderEvent() {
         const f = data[key] || { cap: 0, regs: {} };
         const regs = f.regs || {};
         const entries = Object.entries(regs).sort((a, b) => (a[1].time?.seconds || 0) - (b[1].time?.seconds || 0));
-        const full = entries.length >= (f.cap || 0);
+        const total = slotCount(f);
+        const full = total >= (f.cap || 0);
         td.className = full ? "cell-slot-full" : "cell-slot";
         let html = "";
-        entries.forEach(([uid, reg], i) => {
+        if (f.preset) {
+          html += `<div class="reg-name"><span>${esc(f.preset)} <span class="text-[10px] text-gray-400">(có sẵn)</span></span>${isAdmin() ? `<button class="btn-del" title="Xóa tên có sẵn này" data-preset="${key}">✕</button>` : ""}</div>`;
+        }
+        entries.forEach(([uid, reg]) => {
           const mine = !!currentUser && uid === currentUser.uid;
           const canDel = (mine && !locked) || isAdmin();
-          html += `<div class="reg-name ${mine ? "reg-mine" : ""}"><span>${i + 1}. ${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">✕</button>` : ""}</div>`;
+          html += `<div class="reg-name ${mine ? "reg-mine" : ""}"><span>${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">✕</button>` : ""}</div>`;
         });
-        if (!entries.length) html = `<div class="text-gray-300 text-xs py-1">— còn trống ${f.cap || 0} chỗ —</div>`;
+        if (!f.preset && !entries.length) html = `<div class="text-gray-300 text-xs py-1">— còn trống ${f.cap || 0} chỗ —</div>`;
         const canReg = !!currentUser && !locked && !full && !(currentUser && regs[currentUser.uid]);
         html += `<div class="mt-1 flex items-center justify-between gap-2">
-                   <span class="text-[11px] text-gray-400">${entries.length}/${f.cap || 0} người</span>
+                   <span class="text-[11px] text-gray-400">${total}/${f.cap || 0} người</span>
                    ${canReg ? `<button class="btn-reg" data-reg="${key}">+ Đăng ký</button>` : ""}
                  </div>`;
         td.innerHTML = html;
@@ -525,9 +569,32 @@ function renderEvent() {
 $("eventTable").addEventListener("click", (e) => {
   const reg = e.target.closest("[data-reg]");
   const del = e.target.closest("[data-del]");
+  const pre = e.target.closest("[data-preset]");
   if (reg) openRegModal(reg.dataset.reg);
   if (del) handleDeleteReg(del.dataset.del, del.dataset.uid);
+  if (pre) handleDeletePreset(pre.dataset.preset);
 });
+
+async function handleDeletePreset(key) {
+  if (!isAdmin() || isBusy || !currentEventId) return;
+  const data = currentData();
+  const name = data?.[key]?.preset;
+  if (!name) return;
+  if (!confirm(`Admin xóa tên có sẵn “${name}” khỏi ô này?`)) return;
+  const ref = doc(db, "events", currentEventId);
+  isBusy = true;
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error("NO_DOC");
+      const f = snap.data()[key];
+      if (!f?.preset) throw new Error("GONE");
+      tx.update(ref, { [key]: { cap: f.cap, preset: null, regs: f.regs || {} }, lastKey: key });
+    });
+    toast("Đã xóa tên có sẵn.");
+  } catch (err) { console.error(err); toast("Xóa thất bại. Thử lại sau.", "err"); }
+  finally { isBusy = false; }
+}
 
 /* ================= ĐĂNG KÍ / HỦY BẰNG TRANSACTION ================= */
 function describeCell(data, key) {
@@ -569,11 +636,13 @@ $("btnConfirmReg").addEventListener("click", async () => {
       if (data.locked === true) throw new Error("LOCKED");
       const f = data[key];
       if (!f) throw new Error("NO_CELL");
-      const regs = f.regs || {};
+      const regs = { ...(f.regs || {}) };
       if (regs[currentUser.uid]) throw new Error("ALREADY");
-      if (Object.keys(regs).length >= (f.cap || 0)) throw new Error("FULL");
+      if (slotCount(f) >= (f.cap || 0)) throw new Error("FULL");
       regs[currentUser.uid] = { name, email: currentUser.email, time: Timestamp.now() };
-      tx.update(ref, { [key]: { cap: f.cap, regs }, lastKey: key });
+      const nf = { cap: f.cap, regs };
+      if ("preset" in f) nf.preset = f.preset;
+      tx.update(ref, { [key]: nf, lastKey: key });
     });
     closeRegModal();
     toast("Đăng kí thành công!");
@@ -609,7 +678,9 @@ async function handleDeleteReg(key, uid) {
       }
       const regs = { ...f.regs };
       delete regs[uid];
-      tx.update(ref, { [key]: { cap: f.cap, regs }, lastKey: key });
+      const nf = { cap: f.cap, regs };
+      if ("preset" in f) nf.preset = f.preset;
+      tx.update(ref, { [key]: nf, lastKey: key });
     });
     toast("Đã xóa đăng kí ở ô này.");
   } catch (err) {
@@ -684,8 +755,9 @@ $("btnExport").addEventListener("click", () => {
       if (isCovered(grid, r, c)) { row.push(""); continue; }
       const cell = getCell(grid, r, c);
       if (cell.t === "slot") {
-        const regs = data[keyOf(r, c)]?.regs || {};
-        const names = Object.values(regs).sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0)).map(x => x.name);
+        const f = data[keyOf(r, c)] || {};
+        const regs = f.regs || {};
+        const names = [f.preset, ...Object.values(regs).sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0)).map(x => x.name)].filter(Boolean);
         row.push(names.map((n, i) => `${i + 1}. ${n}`).join(", "));
       } else row.push(cell.text || "");
     }
@@ -718,21 +790,33 @@ function openEditor() {
     const cell = ed.grid.cells[keyOf(r, c)];
     if (cell?.t === "slot") {
       const f = data[keyOf(r, c)] || { cap: 5, regs: {} };
-      edSlotFields[keyOf(r, c)] = { cap: f.cap || 5, regs: f.regs || {} };
+      edSlotFields[keyOf(r, c)] = { cap: f.cap || 5, preset: f.preset || null, regs: f.regs || {} };
       edOriginalSlotKeys.add(keyOf(r, c));
     }
   }
   edSel = { r: 0, c: 0 };
+  undoStack = [];
   $("edEventTitle").textContent = data.title || "";
   showView("editor");
   renderEditor();
   syncEditorInputs();
 }
 
+function colgroupFor(cols) {
+  const cg = document.createElement("colgroup");
+  for (let c = 0; c < cols; c++) {
+    const col = document.createElement("col");
+    col.style.width = c === 0 ? "12%" : c === 1 ? "16%" : `${72 / Math.max(1, cols - 2)}%`;
+    cg.appendChild(col);
+  }
+  return cg;
+}
+
 function renderEditor() {
   const grid = ed.grid;
   const table = $("editorTable");
   table.innerHTML = "";
+  table.appendChild(colgroupFor(grid.cols));
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
     for (let c = 0; c < grid.cols; c++) {
@@ -745,10 +829,10 @@ function renderEditor() {
       if (edSel.r === r && edSel.c === c) td.classList.add("selected");
       if (cell.t === "slot") {
         const f = edSlotFields[keyOf(r, c)] || { cap: 5, regs: {} };
-        const n = Object.keys(f.regs || {}).length;
+        const n = slotCount(f);
         td.style.background = "#f0fdf4";
         td.style.outline = "2px solid #22c55e"; td.style.outlineOffset = "-2px";
-        td.innerHTML = `<div class="text-green-800 font-bold text-xs">Ô ĐK — tối đa ${f.cap} người</div><div class="text-xs text-gray-500">đã có ${n} đăng kí</div>`;
+        td.innerHTML = `<div class="text-green-800 font-bold text-xs">Ô ĐK — tối đa ${f.cap} người</div><div class="text-xs text-gray-500">đã có ${n} người${f.preset ? ` (có sẵn: ${esc(f.preset)})` : ""}</div>`;
       } else {
         td.textContent = cell.text || "";
         if (cell.head) td.className = "cell-head";
@@ -793,6 +877,7 @@ $("edCellBold").addEventListener("change", () => setSelectedTextCell({ bold: $("
 $("edCellHead").addEventListener("change", () => setSelectedTextCell({ head: $("edCellHead").checked }));
 
 $("edMakeText").addEventListener("click", () => {
+  pushUndo();
   const key = keyOf(edSel.r, edSel.c);
   const f = edSlotFields[key];
   if (f && Object.keys(f.regs || {}).length && !confirm("Ô này đang có đăng kí. Đổi thành ô chữ sẽ XÓA các đăng kí đó khi lưu. Tiếp tục?")) return;
@@ -801,10 +886,11 @@ $("edMakeText").addEventListener("click", () => {
   renderEditor(); syncEditorInputs();
 });
 $("edMakeSlot").addEventListener("click", () => {
+  pushUndo();
   const key = keyOf(edSel.r, edSel.c);
   const cap = Math.min(100, Math.max(1, parseInt($("edCap").value, 10) || 5));
   const old = edSlotFields[key];
-  edSlotFields[key] = { cap, regs: old?.regs || {} };
+  edSlotFields[key] = { cap, preset: old?.preset || null, regs: old?.regs || {} };
   ed.grid.cells[key] = { t: "slot" };
   renderEditor(); syncEditorInputs();
   toast(`Đã đặt ô hàng ${edSel.r + 1}, cột ${edSel.c + 1} là ô đăng kí (tối đa ${cap} người). Nhớ bấm Lưu.`);
@@ -826,6 +912,7 @@ function transformGrid(fn, mergeFn) {
   ed.grid.merges = ed.grid.merges.map(mergeFn).filter(Boolean);
 }
 function insertRow(at) {
+  pushUndo();
   if (ed.grid.rows >= MAX_ROWS) return toast(`Tối đa ${MAX_ROWS} dòng.`, "warn");
   transformGrid(
     (r, c) => [r >= at ? r + 1 : r, c],
@@ -835,6 +922,7 @@ function insertRow(at) {
   renderEditor(); syncEditorInputs();
 }
 function insertCol(at) {
+  pushUndo();
   if (ed.grid.cols >= MAX_COLS) return toast(`Tối đa ${MAX_COLS} cột.`, "warn");
   transformGrid(
     (r, c) => [r, c >= at ? c + 1 : c],
@@ -846,6 +934,7 @@ function insertCol(at) {
 function rowHasRegs(r) { return Object.entries(edSlotFields).some(([k, f]) => parseKey(k)?.r === r && Object.keys(f.regs || {}).length); }
 function colHasRegs(c) { return Object.entries(edSlotFields).some(([k, f]) => parseKey(k)?.c === c && Object.keys(f.regs || {}).length); }
 function deleteRow(at) {
+  pushUndo();
   if (ed.grid.rows <= 1) return toast("Bảng phải có ít nhất 1 dòng.", "warn");
   if (rowHasRegs(at) && !confirm("Dòng này có ô đang chứa đăng kí. Xóa dòng sẽ XÓA các đăng kí đó khi lưu. Tiếp tục?")) return;
   transformGrid(
@@ -861,6 +950,7 @@ function deleteRow(at) {
   renderEditor(); syncEditorInputs();
 }
 function deleteCol(at) {
+  pushUndo();
   if (ed.grid.cols <= 1) return toast("Bảng phải có ít nhất 1 cột.", "warn");
   if (colHasRegs(at) && !confirm("Cột này có ô đang chứa đăng kí. Xóa cột sẽ XÓA các đăng kí đó khi lưu. Tiếp tục?")) return;
   transformGrid(
@@ -884,6 +974,7 @@ $("edColDel").addEventListener("click", () => deleteCol(edSel.c));
 
 /* --- Gộp / tách ô --- */
 function tryMerge(dir) {
+  pushUndo();
   const { r, c } = edSel;
   const cur = mergeAt(ed.grid, r, c);
   const base = cur && cur.r === r && cur.c === c ? cur : { r, c, rs: 1, cs: 1 };
@@ -906,6 +997,7 @@ function tryMerge(dir) {
 $("edMergeRight").addEventListener("click", () => tryMerge("right"));
 $("edMergeDown").addEventListener("click", () => tryMerge("down"));
 $("edUnmerge").addEventListener("click", () => {
+  pushUndo();
   const { r, c } = edSel;
   const before = ed.grid.merges.length;
   ed.grid.merges = ed.grid.merges.filter(m => !(m.r === r && m.c === c));
@@ -914,11 +1006,12 @@ $("edUnmerge").addEventListener("click", () => {
 });
 
 $("edTemplate").addEventListener("click", () => {
-  if (!confirm("Nạp mẫu lịch trực sẽ THAY bảng nháp hiện tại (Ca × Địa điểm × Thứ, mỗi ô tối đa 5 người). Tiếp tục?")) return;
+  if (!confirm("Nạp mẫu lịch trực sẽ THAY bảng nháp hiện tại (đúng cấu trúc Excel của Khoa: 4 ca × 3 địa điểm × 5 thứ, mỗi ô 5 dòng slot). Tiếp tục?")) return;
+  pushUndo();
   ed.grid = templateGrid();
   edSlotFields = {};
   for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++)
-    if (ed.grid.cells[keyOf(r, c)]?.t === "slot") edSlotFields[keyOf(r, c)] = { cap: 5, regs: {} };
+    if (ed.grid.cells[keyOf(r, c)]?.t === "slot") edSlotFields[keyOf(r, c)] = { cap: 1, preset: null, regs: {} };
   edSel = { r: 0, c: 0 };
   renderEditor(); syncEditorInputs();
   toast("Đã nạp mẫu. Sửa tên ca / địa điểm theo ý rồi bấm Lưu.");
@@ -940,6 +1033,231 @@ $("edSave").addEventListener("click", async () => {
     toast("Đã lưu và đăng bảng!");
   } catch (e) { console.error(e); toast("Lưu bảng thất bại — kiểm tra quyền Admin / Rules.", "err"); }
   finally { isBusy = false; $("edSave").disabled = false; $("edSave").textContent = "💾 Lưu & đăng bảng"; }
+});
+
+
+/* ================= NHẬP BẢNG TỪ EXCEL (Admin) ================= */
+let importCtx = "home";        // "home": tạo mục mới | "editor": đổ vào bảng đang dựng
+let importParsed = {};         // sheetName -> { grid, slotFields, stats, titleText }
+
+function xlCellText(ws, r, c) {
+  const cell = ws[XLSX.utils.encode_cell({ r, c })];
+  if (!cell) return "";
+  const v = cell.w ?? cell.v;
+  return v == null ? "" : String(v).replace(/\s+/g, " ").trim();
+}
+
+function sheetToGrid(ws) {
+  if (!ws["!ref"]) return null;
+  const ref = XLSX.utils.decode_range(ws["!ref"]);
+  const vals = {};
+  let minR = Infinity, minC = Infinity, maxR = -1, maxC = -1;
+  for (let r = ref.s.r; r <= ref.e.r; r++) for (let c = ref.s.c; c <= ref.e.c; c++) {
+    const t = xlCellText(ws, r, c);
+    if (t) {
+      vals[keyOf(r, c)] = t;
+      if (r < minR) minR = r; if (r > maxR) maxR = r;
+      if (c < minC) minC = c; if (c > maxC) maxC = c;
+    }
+  }
+  if (maxR < 0) return null;
+
+  // Nhận diện hàng tiêu đề: hàng chứa "Ca trực" và "Địa điểm"
+  let headerR = -1, caC = -1, locC = -1;
+  for (let r = minR; r <= maxR && headerR < 0; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      const t = (vals[keyOf(r, c)] || "").toLowerCase();
+      if (t.includes("ca trực")) { headerR = r; caC = c; }
+      if (t.includes("địa điểm") && headerR === r) locC = c;
+    }
+  }
+  if (headerR >= 0 && locC < 0) locC = caC + 1;
+  const dayFrom = headerR >= 0 ? locC + 1 : -1;
+
+  const grid = emptyGrid(maxR - minR + 1, maxC - minC + 1);
+  for (const m of (ws["!merges"] || [])) {
+    const g = { r: m.s.r - minR, c: m.s.c - minC, rs: m.e.r - m.s.r + 1, cs: m.e.c - m.s.c + 1 };
+    if (g.r >= 0 && g.c >= 0 && g.r < grid.rows && g.c < grid.cols && (g.rs > 1 || g.cs > 1)) grid.merges.push(g);
+  }
+  const slotFields = {};
+  let slots = 0, presets = 0, titleText = "";
+  for (let r = minR; r <= maxR; r++) for (let c = minC; c <= maxC; c++) {
+    const gr = r - minR, gc = c - minC;
+    if (isCovered(grid, gr, gc)) continue;
+    const t = vals[keyOf(r, c)] || "";
+    if (r === minR && t && !titleText) titleText = t;
+    const isSlot = headerR >= 0 && r > headerR && c >= dayFrom;
+    if (isSlot) {
+      grid.cells[keyOf(gr, gc)] = { t: "slot" };
+      slotFields[keyOf(gr, gc)] = { cap: 1, preset: t || null, regs: {} };
+      slots++; if (t) presets++;
+    } else if (t || r === headerR) {
+      const head = r === headerR || r === minR;
+      grid.cells[keyOf(gr, gc)] = { t: "text", text: t, head, bold: head || c === caC || c === locC };
+    }
+  }
+  return { grid, slotFields, titleText, stats: { rows: grid.rows, cols: grid.cols, slots, presets, headerFound: headerR >= 0 } };
+}
+
+function openImport(ctx) {
+  if (!isAdmin()) return;
+  importCtx = ctx;
+  importParsed = {};
+  $("inputImportFile").value = "";
+  $("importSheetBox").classList.add("hidden");
+  $("btnDoImport").disabled = true;
+  $("modalImport").classList.remove("hidden");
+}
+$("btnImportHome").addEventListener("click", () => openImport("home"));
+$("btnCancelImport").addEventListener("click", () => $("modalImport").classList.add("hidden"));
+$("modalImport").addEventListener("click", (e) => { if (e.target === $("modalImport")) $("modalImport").classList.add("hidden"); });
+
+$("inputImportFile").addEventListener("change", async () => {
+  const file = $("inputImportFile").files?.[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    importParsed = {};
+    const list = $("importSheetList");
+    list.innerHTML = "";
+    let firstTitle = "";
+    for (const name of wb.SheetNames) {
+      const parsed = sheetToGrid(wb.Sheets[name]);
+      if (!parsed) continue;
+      importParsed[name] = parsed;
+      if (!firstTitle && parsed.titleText) firstTitle = parsed.titleText;
+      const st = parsed.stats;
+      const label = document.createElement("label");
+      label.className = "flex items-start gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2";
+      label.innerHTML = `<input type="checkbox" class="mt-0.5 w-4 h-4" value="${esc(name)}" checked />
+        <span><b>${esc(name)}</b> — ${st.rows} dòng × ${st.cols} cột, ${st.slots} ô đăng kí, ${st.presets} tên có sẵn
+        ${st.headerFound ? "" : '<br><span class="text-red-600 font-bold">⚠ Không thấy hàng "Ca trực / Địa điểm" — sheet này sẽ nhập toàn ô chữ, Admin tự đặt ô đăng kí sau.</span>'}</span>`;
+      list.appendChild(label);
+    }
+    if (!Object.keys(importParsed).length) { toast("File không có sheet nào có dữ liệu.", "err"); return; }
+    $("inputImportName").value = importCtx === "editor" ? (currentData()?.title || firstTitle || "") : (firstTitle || file.name.replace(/\.xlsx?$/i, ""));
+    $("importSheetBox").classList.remove("hidden");
+    $("btnDoImport").disabled = false;
+    $("importReport").textContent = importCtx === "editor"
+      ? "Ở chế độ sửa bảng: chỉ sheet ĐẦU TIÊN được chọn sẽ đổ vào bảng đang dựng (thay toàn bộ nháp)."
+      : "Mỗi sheet được chọn sẽ thành 1 mục riêng. Tên mục = tên ở trên, kèm tên sheet nếu chọn nhiều sheet.";
+  } catch (err) {
+    console.error(err);
+    toast("Đọc file Excel thất bại — hãy chắc chắn file là .xlsx hợp lệ.", "err");
+  }
+});
+
+$("btnDoImport").addEventListener("click", async () => {
+  if (isBusy) return;
+  const checked = [...$("importSheetList").querySelectorAll("input[type=checkbox]:checked")].map(i => i.value);
+  if (!checked.length) return toast("Hãy chọn ít nhất 1 sheet.", "warn");
+  const base = $("inputImportName").value.trim();
+  if (importCtx === "home" && base.length < 3) return toast("Hãy đặt tên mục (ít nhất 3 ký tự).", "warn");
+
+  if (importCtx === "editor") {
+    const parsed = importParsed[checked[0]];
+    if (!parsed) return;
+    pushUndo();
+    ed.grid = JSON.parse(JSON.stringify(parsed.grid));
+    edSlotFields = JSON.parse(JSON.stringify(parsed.slotFields));
+    edSel = { r: 0, c: 0 };
+    renderEditor(); syncEditorInputs();
+    $("modalImport").classList.add("hidden");
+    toast(`Đã đổ sheet “${checked[0]}” vào bảng nháp: ${parsed.stats.slots} ô đăng kí, ${parsed.stats.presets} tên có sẵn. Kiểm tra rồi bấm Lưu.`);
+    return;
+  }
+
+  isBusy = true; $("btnDoImport").disabled = true; $("btnDoImport").textContent = "Đang nhập…";
+  try {
+    let firstId = null;
+    for (const name of checked) {
+      const parsed = importParsed[name];
+      const title = checked.length > 1 ? `${base} (${name})` : base;
+      const ref = doc(eventsCol);
+      await setDoc(ref, { title, note: "", locked: false, lastKey: "", createdAt: Timestamp.now(), grid: parsed.grid, ...parsed.slotFields });
+      if (!firstId) firstId = ref.id;
+    }
+    $("modalImport").classList.add("hidden");
+    toast(`Đã nhập ${checked.length} mục từ Excel!`);
+    if (firstId) openEvent(firstId);
+  } catch (err) { console.error(err); toast("Nhập Excel thất bại — kiểm tra quyền Admin / Rules.", "err"); }
+  finally { isBusy = false; $("btnDoImport").disabled = false; $("btnDoImport").textContent = "Nhập bảng"; }
+});
+
+/* ================= EDITOR: HOÀN TÁC / PHÍM TẮT / DÁN TỪ EXCEL ================= */
+let undoStack = [];
+function pushUndo() {
+  if (!ed) return;
+  undoStack.push(JSON.stringify({ g: ed.grid, f: edSlotFields }));
+  if (undoStack.length > 40) undoStack.shift();
+}
+$("edUndo").addEventListener("click", () => {
+  const last = undoStack.pop();
+  if (!last) return toast("Không còn bước nào để hoàn tác.", "warn");
+  const { g, f } = JSON.parse(last);
+  ed.grid = g; edSlotFields = f;
+  edSel.r = Math.min(edSel.r, g.rows - 1); edSel.c = Math.min(edSel.c, g.cols - 1);
+  renderEditor(); syncEditorInputs();
+  toast("Đã hoàn tác.");
+});
+$("edImport").addEventListener("click", () => openImport("editor"));
+
+document.addEventListener("keydown", (e) => {
+  if (!ed || $("viewEditor").classList.contains("hidden")) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  const grid = ed.grid;
+  const move = (dr, dc) => {
+    e.preventDefault();
+    edSel.r = Math.max(0, Math.min(grid.rows - 1, edSel.r + dr));
+    edSel.c = Math.max(0, Math.min(grid.cols - 1, edSel.c + dc));
+    const a = anchorOf(grid, edSel.r, edSel.c); edSel = a;
+    renderEditor(); syncEditorInputs();
+  };
+  if (e.key === "ArrowUp") move(-1, 0);
+  else if (e.key === "ArrowDown") move(1, 0);
+  else if (e.key === "ArrowLeft") move(0, -1);
+  else if (e.key === "ArrowRight") move(0, 1);
+  else if (e.key === "Enter") { e.preventDefault(); if (getCell(grid, edSel.r, edSel.c).t === "text") $("edCellText").focus(); }
+  else if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    const key = keyOf(edSel.r, edSel.c);
+    const cell = getCell(grid, edSel.r, edSel.c);
+    pushUndo();
+    if (cell.t === "slot" && edSlotFields[key]) edSlotFields[key] = { ...edSlotFields[key], preset: null };
+    else if (cell.t === "text") ed.grid.cells[key] = { ...cell, text: "" };
+    renderEditor(); syncEditorInputs();
+  }
+});
+
+document.addEventListener("paste", (e) => {
+  if (!ed || $("viewEditor").classList.contains("hidden")) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea") return;
+  const text = e.clipboardData?.getData("text") || "";
+  if (!text.includes("\t") && !text.includes("\n")) return;
+  e.preventDefault();
+  pushUndo();
+  const lines = text.replace(/\r/g, "").split("\n").filter((l, i, a) => !(i === a.length - 1 && l === ""));
+  lines.forEach((line, dr) => {
+    line.split("\t").forEach((val, dc) => {
+      const r = edSel.r + dr, c = edSel.c + dc;
+      if (r >= ed.grid.rows || c >= ed.grid.cols) return;
+      const a = anchorOf(ed.grid, r, c);
+      const key = keyOf(a.r, a.c);
+      const v = val.trim();
+      if (ed.grid.cells[key]?.t === "slot" || edSlotFields[key]) {
+        edSlotFields[key] = { cap: edSlotFields[key]?.cap || 1, preset: v || null, regs: edSlotFields[key]?.regs || {} };
+        ed.grid.cells[key] = { t: "slot" };
+      } else {
+        const cur = ed.grid.cells[key] || { t: "text", text: "", bold: false, head: false };
+        ed.grid.cells[key] = { ...cur, t: "text", text: v };
+      }
+    });
+  });
+  renderEditor(); syncEditorInputs();
+  toast("Đã dán dữ liệu từ Excel vào bảng.");
 });
 
 /* ---------- Khởi động ---------- */
