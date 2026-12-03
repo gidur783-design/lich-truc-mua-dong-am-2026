@@ -61,6 +61,7 @@
     <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
       <span id="userBadge" class="text-xs px-3 py-1.5 rounded-full bg-red-800 text-red-50 hidden"></span>
       <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập bằng Google</button>
+      <button id="btnAdminLogin" class="bg-red-950 text-white font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-black">🔑 Đăng nhập Admin</button>
       <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
     </div>
   </div>
@@ -177,6 +178,22 @@
   </div>
 </div>
 
+<!-- ============ MODAL ĐĂNG NHẬP ADMIN (tài khoản + mật khẩu) ============ -->
+<div id="modalAdmin" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
+    <h2 class="text-lg font-bold text-red-700">Đăng nhập Admin</h2>
+    <p class="text-sm text-gray-600 mt-1">Cổng vào nhanh dành cho quản trị viên Khoa Sinh Học.</p>
+    <label class="block text-sm font-bold mt-4 mb-1" for="inputAdminUser">Tên tài khoản</label>
+    <input id="inputAdminUser" type="text" autocomplete="username" value="khoasinhhoc" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <label class="block text-sm font-bold mt-4 mb-1" for="inputAdminPass">Mật khẩu</label>
+    <input id="inputAdminPass" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu Admin" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <div class="flex gap-2 mt-5">
+      <button id="btnCancelAdmin" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
+      <button id="btnDoAdminLogin" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Đăng nhập</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MODAL ĐĂNG KÍ Ô ============ -->
 <div id="modalReg" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
   <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
@@ -198,7 +215,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
-  getRedirectResult, onAuthStateChanged, signOut
+  getRedirectResult, onAuthStateChanged, signOut, signInWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getFirestore, collection, doc, onSnapshot, runTransaction, setDoc,
@@ -215,6 +232,11 @@ const firebaseConfig = {
   appId: "1:36515061749:web:378f6a0b7ad666e1a60abc"
 };
 const ADMIN_EMAIL = "gidur783@gmail.com";
+// Đăng nhập Admin nhanh: gõ tên tài khoản ADMIN_USERNAME + mật khẩu,
+// hệ thống tự ghép thành email nội bộ ADMIN_USERNAME@ADMIN_EMAIL_DOMAIN (tài khoản tạo trong Firebase Auth)
+const ADMIN_USERNAME = "khoasinhhoc";
+const ADMIN_EMAIL_DOMAIN = "tinhnguyen.local";
+const ADMIN_EMAILS = [ADMIN_EMAIL, `${ADMIN_USERNAME}@${ADMIN_EMAIL_DOMAIN}`];
 const MAX_ROWS = 40, MAX_COLS = 14;
 
 /* ================= KHỞI TẠO & TRẠNG THÁI ================= */
@@ -235,7 +257,7 @@ let ed = null;               // { eventId, grid } — grid là bản nháp đang
 let edSel = { r: 0, c: 0 };  // ô đang chọn trong editor
 
 const $ = (id) => document.getElementById(id);
-const isAdmin = () => !!currentUser && currentUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+const isAdmin = () => !!currentUser && ADMIN_EMAILS.includes((currentUser.email || "").toLowerCase());
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const keyOf = (r, c) => `r${r}_c${c}`;
 const parseKey = (k) => { const m = /^r(\d+)_c(\d+)$/.exec(k); return m ? { r: +m[1], c: +m[2] } : null; };
@@ -344,9 +366,35 @@ $("btnLogin").addEventListener("click", async () => {
   }
 });
 $("btnLogout").addEventListener("click", () => signOut(auth));
+
+/* --- Đăng nhập Admin bằng tên tài khoản + mật khẩu (Firebase Email/Password) --- */
+$("btnAdminLogin").addEventListener("click", () => { $("modalAdmin").classList.remove("hidden"); setTimeout(() => $("inputAdminPass").focus(), 50); });
+$("btnCancelAdmin").addEventListener("click", () => $("modalAdmin").classList.add("hidden"));
+$("modalAdmin").addEventListener("click", (e) => { if (e.target === $("modalAdmin")) $("modalAdmin").classList.add("hidden"); });
+$("inputAdminPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnDoAdminLogin").click(); });
+$("btnDoAdminLogin").addEventListener("click", async () => {
+  if (isBusy) return;
+  const user = $("inputAdminUser").value.trim().toLowerCase();
+  const pass = $("inputAdminPass").value;
+  if (!user || !pass) return toast("Hãy nhập đủ tên tài khoản và mật khẩu.", "warn");
+  const email = user.includes("@") ? user : `${user}@${ADMIN_EMAIL_DOMAIN}`;
+  isBusy = true; $("btnDoAdminLogin").disabled = true; $("btnDoAdminLogin").textContent = "Đang đăng nhập…";
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    $("modalAdmin").classList.add("hidden");
+    $("inputAdminPass").value = "";
+    toast("Đăng nhập Admin thành công!");
+  } catch (err) {
+    console.error(err);
+    if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(err.code)) toast("Sai tên tài khoản hoặc mật khẩu.", "err");
+    else if (err.code === "auth/too-many-requests") toast("Thử sai quá nhiều lần — chờ ít phút rồi thử lại.", "err");
+    else toast("Đăng nhập Admin thất bại: " + (err.message || err.code), "err");
+  } finally { isBusy = false; $("btnDoAdminLogin").disabled = false; $("btnDoAdminLogin").textContent = "Đăng nhập"; }
+});
 onAuthStateChanged(auth, (user) => {
   currentUser = user;
   $("btnLogin").classList.toggle("hidden", !!user);
+  $("btnAdminLogin").classList.toggle("hidden", !!user);
   $("btnLogout").classList.toggle("hidden", !user);
   $("userBadge").classList.toggle("hidden", !user);
   if (user) $("userBadge").textContent = `👤 ${user.displayName || ""} (${user.email})${isAdmin() ? " — ADMIN" : ""}`;

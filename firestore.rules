@@ -3,7 +3,7 @@ rules_version = '2';
 // ======================================================================
 //  Firestore Security Rules — Web Đăng Kí Tình Nguyện
 //  Khoa Sinh Học — Trường Đại Học Sư Phạm Hà Nội 2
-//  ★ adminEmail() phải trùng 100% với ADMIN_EMAIL trong index.html ★
+//  ★ Danh sách tài khoản Admin phải trùng với ADMIN_EMAILS trong index.html ★
 //  Firebase Console → Firestore Database → Rules → dán → Publish
 //
 //  Mô hình dữ liệu v2 (nhiều mục, bảng tự do):
@@ -18,9 +18,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ★★★ EMAIL ADMIN — SỬA TẠI ĐÂY ★★★
-    function adminEmail() {
-      return "gidur783@gmail.com";
+    // ★★★ CÁC TÀI KHOẢN ADMIN — SỬA TẠI ĐÂY ★★★
+    // 1) Email Google của chủ project  2) Tài khoản đăng nhập nhanh trên web
+    //    (khoasinhhoc@tinhnguyen.local — tài khoản Email/Password trong Firebase Auth)
+    function adminEmails() {
+      return ["gidur783@gmail.com", "khoasinhhoc@tinhnguyen.local"];
     }
 
     function isSignedIn() {
@@ -29,7 +31,7 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email != null
-        && request.auth.token.email.lower() == adminEmail().lower();
+        && request.auth.token.email.lower() in adminEmails();
     }
 
     // Key của ô đăng kí: r{row}_c{col}, ví dụ r1_c3
