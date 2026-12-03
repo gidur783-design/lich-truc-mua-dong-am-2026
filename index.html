@@ -57,6 +57,12 @@ table.editor td { cursor: cell; }
 table.sheet th.hdr { background: #f9fafb; color: #6b7280; font-weight: 600; font-size: 11px; text-align: center; border: 1px solid #d4d4d8; padding: 2px 4px; user-select: none; }
 table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 #cellEditor { position: absolute; z-index: 30; border: 2px solid #dc2626; padding: 4px 6px; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
+#edCtxMenu { position: fixed; z-index: 70; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 4px; min-width: 240px; }
+#edCtxMenu button { display: flex; justify-content: space-between; gap: 16px; width: 100%; text-align: left; padding: 6px 10px; font-size: 13px; border-radius: 6px; color: #1f2937; background: transparent; border: none; cursor: pointer; }
+#edCtxMenu button:hover { background: #fef2f2; }
+#edCtxMenu button span { color: #9ca3af; font-size: 12px; }
+#edCtxMenu hr { margin: 4px 0; border: none; border-top: 1px solid #f3f4f6; }
+#edDropOverlay { position: fixed; inset: 0; z-index: 65; background: rgba(254,242,242,.92); border: 3px dashed #dc2626; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; color: #991b1b; pointer-events: none; }
   .tool-btn { font-size: 12px; font-weight: 700; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
   .tool-btn:hover { background: #fef2f2; border-color: #fca5a5; }
   .tool-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -171,6 +177,15 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <button id="edAlignCenter" class="st-btn" title="Căn giữa">⬌</button>
       <button id="edAlignRight" class="st-btn" title="Căn phải">➡</button>
       <span class="st-sep"></span>
+      <select id="edFontSize" class="st-btn" title="Cỡ chữ" style="min-width:58px">
+        <option value="">Cỡ chữ</option>
+        <option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>16</option><option>18</option><option>20</option><option>24</option><option>28</option>
+      </select>
+      <button id="edWrap" class="st-btn" title="Xuống dòng tự động trong ô">↩ Xuống dòng</button>
+      <button id="edVaTop" class="st-btn" title="Căn trên">⬆</button>
+      <button id="edVaMid" class="st-btn" title="Căn giữa dọc">⬍</button>
+      <button id="edVaBot" class="st-btn" title="Căn dưới">⬇</button>
+      <span class="st-sep"></span>
       <button id="edMergeRange" class="st-btn" title="Gộp vùng đang chọn">🧩 Gộp ô</button>
       <button id="edUnmerge" class="st-btn" title="Tách ô đã gộp">Tách ô</button>
       <span class="st-sep"></span>
@@ -183,7 +198,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     </div>
 
     <div class="sheet-formula">
-      <span id="edNameBox" class="name-box">A1</span>
+      <input id="edNameBox" class="name-box" value="A1" title="Địa chỉ ô — gõ địa chỉ (vd B3 hoặc A1:C5) rồi Enter để nhảy tới" />
       <span class="fx">fx</span>
       <input id="edCellText" type="text" placeholder="Nội dung ô đang chọn…" />
       <span class="flex items-center gap-1 text-sm">Ô đăng kí, tối đa <input id="edCap" type="number" min="1" max="100" value="5" class="w-16 border border-gray-300 rounded px-2 py-1" /> người</span>
@@ -196,7 +211,27 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <table class="grid editor sheet text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
       <input id="cellEditor" class="hidden" />
     </div>
-    <p class="text-xs text-gray-500 mt-2">Dùng như Sheets/Excel: <b>kéo chuột qua nhiều ô</b> để chọn vùng rồi bấm “🧩 Gộp ô”; <b>nhấp đúp</b> vào ô để sửa chữ ngay trong ô; <b>kéo mép phải của ô/tiêu đề cột</b> để giãn cột, <b>kéo mép dưới</b> để giãn dòng; bấm chữ cái đầu cột hoặc số đầu dòng để chọn cả cột/dòng. Ô đăng kí được viền xanh lá.</p>
+    <div id="edStats" class="text-xs text-gray-600 mt-1 h-4"></div>
+    <p class="text-xs text-gray-500 mt-2">Dùng như Sheets/Excel: <b>kéo chuột qua nhiều ô</b> để chọn vùng rồi bấm “🧩 Gộp ô”; <b>nhấp đúp</b> vào ô để sửa chữ ngay trong ô; <b>kéo mép phải của ô/tiêu đề cột</b> để giãn cột, <b>kéo mép dưới</b> để giãn dòng; bấm chữ cái đầu cột hoặc số đầu dòng để chọn cả cột/dòng; <b>chuột phải</b> để mở menu nhanh; ô chữ gõ <b>=SUM(A1:A5)</b> là thành công thức. Ô đăng kí được viền xanh lá.</p>
+    <div id="edCtxMenu" class="hidden">
+      <button data-act="copy">Sao chép <span>Ctrl+C</span></button>
+      <button data-act="cut">Cắt <span>Ctrl+X</span></button>
+      <button data-act="paste">Dán <span>Ctrl+V</span></button>
+      <hr />
+      <button data-act="rowAbove">Chèn 1 dòng lên trên</button>
+      <button data-act="rowBelow">Chèn 1 dòng xuống dưới</button>
+      <button data-act="colLeft">Chèn 1 cột sang trái</button>
+      <button data-act="colRight">Chèn 1 cột sang phải</button>
+      <hr />
+      <button data-act="merge">Gộp ô / Bỏ gộp ô</button>
+      <button data-act="clear">Xóa nội dung <span>Del</span></button>
+      <button data-act="delRow">Xóa dòng này</button>
+      <button data-act="delCol">Xóa cột này</button>
+      <hr />
+      <button data-act="makeSlot">Đặt là ô đăng kí</button>
+      <button data-act="makeText">Đặt là ô chữ</button>
+    </div>
+    <div id="edDropOverlay" class="hidden">📥 Thả file Excel vào đây để nhập bảng</div>
   </section>
 </main>
 
@@ -371,9 +406,80 @@ function applyCellStyle(td, cell) {
   if (cell.bg) td.style.background = cell.bg;
   if (cell.fg) td.style.color = cell.fg;
   if (cell.align) td.style.textAlign = cell.align;
+  if (cell.va) td.style.verticalAlign = cell.va;
+  if (cell.fs) td.style.fontSize = cell.fs + "px";
+  if (cell.wrap === false) td.style.whiteSpace = "nowrap";
   if (cell.i) td.style.fontStyle = "italic";
   const dec = [cell.u ? "underline" : "", cell.s ? "line-through" : ""].filter(Boolean).join(" ");
   if (dec) td.style.textDecoration = dec;
+}
+
+/* ===== CÔNG THỨC kiểu Sheets: ô chữ bắt đầu bằng "=" =====
+   Hỗ trợ tham chiếu ô (B3), vùng (B3:B7), hàm SUM/AVERAGE/AVG/MIN/MAX/COUNT
+   và phép tính + - * / ( ). Giá trị ô đăng kí khi được tham chiếu = số người đã điền. */
+function letterToCol(s) {
+  let n = 0;
+  for (const ch of String(s).toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function cellDisplayValue(grid, getField, r, c, visited = new Set()) {
+  if (r < 0 || c < 0 || r >= grid.rows || c >= grid.cols) return "";
+  const a = anchorOf(grid, r, c);
+  const cell = grid.cells[keyOf(a.r, a.c)];
+  if (!cell) return "";
+  if (cell.t === "slot") return slotCount(getField(cell, a.r, a.c));
+  const raw = cell.text || "";
+  if (raw.startsWith("=")) {
+    const k = a.r + "," + a.c;
+    if (visited.has(k)) return "#VÒNG";
+    visited.add(k);
+    return evaluateFormula(grid, getField, raw.slice(1), visited);
+  }
+  return raw;
+}
+function cellNumeric(grid, getField, r, c, visited) {
+  const v = cellDisplayValue(grid, getField, r, c, visited);
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+}
+function evaluateFormula(grid, getField, expr, visited) {
+  let parsed = String(expr).replace(/\b(SUM|AVERAGE|AVG|MIN|MAX|COUNT)\s*\(([^()]+)\)/gi, (m, fn, argsStr) => {
+    const nums = [];
+    for (const a of argsStr.split(",")) {
+      const t = a.trim();
+      const range = t.match(/^([A-Za-z]+)(\d+):([A-Za-z]+)(\d+)$/);
+      const ref = t.match(/^([A-Za-z]+)(\d+)$/);
+      if (range) {
+        const c1 = letterToCol(range[1]), r1 = +range[2] - 1, c2 = letterToCol(range[3]), r2 = +range[4] - 1;
+        for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+          const v = cellNumeric(grid, getField, r, c, visited);
+          if (v !== null) nums.push(v);
+        }
+      } else if (ref) {
+        const v = cellNumeric(grid, getField, +ref[2] - 1, letterToCol(ref[1]), visited);
+        if (v !== null) nums.push(v);
+      } else if (t !== "" && !isNaN(Number(t))) nums.push(Number(t));
+    }
+    const f = fn.toUpperCase();
+    if (f === "SUM") return String(nums.reduce((x, y) => x + y, 0));
+    if (f === "COUNT") return String(nums.length);
+    if (f === "MIN") return nums.length ? String(Math.min(...nums)) : "0";
+    if (f === "MAX") return nums.length ? String(Math.max(...nums)) : "0";
+    return nums.length ? String(nums.reduce((x, y) => x + y, 0) / nums.length) : "0";
+  });
+  parsed = parsed.replace(/\b([A-Za-z]+)(\d+)\b/g, (m, colS, rowS) => {
+    const v = cellNumeric(grid, getField, +rowS - 1, letterToCol(colS), visited);
+    return v === null ? "0" : String(v);
+  });
+  if (!/^[0-9+\-*/().\s]+$/.test(parsed)) return "#LỖI";
+  try {
+    const v = Function('"use strict"; return (' + parsed + ")")();
+    return typeof v === "number" && isFinite(v) ? v : "#LỖI";
+  } catch { return "#LỖI"; }
+}
+function fmtVal(v) {
+  return typeof v === "number" ? String(Math.round(v * 100) / 100) : String(v ?? "");
 }
 function fieldKeyFor(cell, r, c) {
   return cell && cell.t === "slot" && cell.slot ? `s_${cell.slot}` : keyOf(r, c);
@@ -632,7 +738,7 @@ function renderEvent() {
         if (!html && canReg) html = `<div class="reg-hint">+ Đăng ký</div>`;
         td.innerHTML = html;
       } else {
-        td.textContent = cell.text || "";
+        td.textContent = fmtVal(cellDisplayValue(grid, (cl, rr, cc) => data[fieldKeyFor(cl, rr, cc)], r, c));
         if (cell.head) td.className = "cell-head";
         else if (m && m.rs > 1) td.className = "cell-group";
         else if (cell.bold) td.className = "cell-bold";
@@ -845,7 +951,7 @@ $("btnExport").addEventListener("click", () => {
         const regs = f.regs || {};
         const names = [f.preset, ...Object.values(regs).sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0)).map(x => x.name)].filter(Boolean);
         row.push(names.map((n, i) => `${i + 1}. ${n}`).join(", "));
-      } else row.push(cell.text || "");
+      } else row.push(fmtVal(cellDisplayValue(grid, (cl, rr, cc) => data[fieldKeyFor(cl, rr, cc)], r, c)));
     }
     aoa.push(row);
   }
@@ -963,7 +1069,7 @@ function renderEditor() {
         td.style.outline = "2px solid #22c55e"; td.style.outlineOffset = "-2px";
         td.innerHTML = `<div class="text-green-800 font-bold text-xs">Ô ĐK — tối đa ${f.cap} người</div><div class="text-xs text-gray-500">đã có ${n} người${f.preset ? ` (có sẵn: ${esc(f.preset)})` : ""}</div>`;
       } else {
-        td.textContent = cell.text || "";
+        td.textContent = fmtVal(cellDisplayValue(grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], r, c));
         if (cell.head) td.className = "cell-head";
         else if (cell.bold) td.className = "cell-bold";
         applyCellStyle(td, cell);
@@ -1092,7 +1198,7 @@ document.addEventListener("mouseup", () => {
 
 /* --- Sửa chữ ngay trong ô (kiểu Sheets) --- */
 let cellEditing = null;
-function openCellEditor() {
+function openCellEditor(initial) {
   const cell = getCell(ed.grid, edSel.r, edSel.c);
   if (cell.t === "slot") return;
   const td = $("editorTable").querySelector(`td[data-r="${edSel.r}"][data-c="${edSel.c}"]`);
@@ -1100,7 +1206,7 @@ function openCellEditor() {
   const wrap = $("editorTable").closest(".sheet-wrap");
   const wr = wrap.getBoundingClientRect(), trr = td.getBoundingClientRect();
   const inp = $("cellEditor");
-  inp.value = cell.text || "";
+  inp.value = initial !== undefined ? initial : (cell.text || "");
   inp.classList.remove("hidden");
   inp.style.left = (trr.left - wr.left + wrap.scrollLeft) + "px";
   inp.style.top = (trr.top - wr.top + wrap.scrollTop) + "px";
@@ -1122,17 +1228,80 @@ function closeCellEditor(commit) {
   renderEditor(); syncEditorInputs();
 }
 $("cellEditor").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { e.preventDefault(); closeCellEditor(true); }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    closeCellEditor(true);
+    // Sau khi chot bang Enter: nhay xuong o duoi (dung co che Sheets)
+    let r = Math.min(ed.grid.rows - 1, edSel.r + 1);
+    const a = anchorOf(ed.grid, r, edSel.c); edSel = a;
+    edRange = { r1: a.r, c1: a.c, r2: a.r, c2: a.c };
+    renderEditor(); syncEditorInputs();
+  }
   else if (e.key === "Escape") { e.preventDefault(); closeCellEditor(false); }
 });
 $("cellEditor").addEventListener("blur", () => closeCellEditor(true));
 $("editorTable").addEventListener("dblclick", (e) => { if (e.target.closest("td")) openCellEditor(); });
 
+/* --- Menu chuột phải kiểu Sheets --- */
+const edCtxMenu = $("edCtxMenu");
+function hideCtxMenu() { edCtxMenu.classList.add("hidden"); }
+$("editorTable").addEventListener("contextmenu", (e) => {
+  if (!ed) return;
+  const td = e.target.closest("td");
+  if (!td) return;
+  e.preventDefault();
+  const r = +td.dataset.r, c = +td.dataset.c;
+  const inRange = edRange && r >= edRange.r1 && r <= edRange.r2 && c >= edRange.c1 && c <= edRange.c2;
+  if (!inRange) { edSel = { r, c }; edRange = { r1: r, c1: c, r2: r, c2: c }; paintRange(); syncEditorInputs(); }
+  edCtxMenu.classList.remove("hidden");
+  edCtxMenu.style.left = Math.min(e.clientX, window.innerWidth - edCtxMenu.offsetWidth - 8) + "px";
+  edCtxMenu.style.top = Math.min(e.clientY, window.innerHeight - edCtxMenu.offsetHeight - 8) + "px";
+});
+document.addEventListener("click", (e) => { if (!edCtxMenu.contains(e.target)) hideCtxMenu(); });
+edCtxMenu.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  hideCtxMenu();
+  if (act === "copy") copyRange(false);
+  else if (act === "cut") copyRange(true);
+  else if (act === "paste") { if (!pasteBuffer()) toast("Chưa có gì trong bộ nhớ đệm — hãy sao chép trước, hoặc dán từ Excel bằng Ctrl+V.", "warn"); }
+  else if (act === "rowAbove") $("edRowAbove").click();
+  else if (act === "rowBelow") $("edRowBelow").click();
+  else if (act === "colLeft") $("edColLeft").click();
+  else if (act === "colRight") $("edColRight").click();
+  else if (act === "merge") $("edMergeRange").click();
+  else if (act === "clear") clearRangeContent();
+  else if (act === "delRow") $("edRowDel").click();
+  else if (act === "delCol") $("edColDel").click();
+  else if (act === "makeSlot") $("edMakeSlot").click();
+  else if (act === "makeText") $("edMakeText").click();
+});
+
+/* --- Nhấp đúp tiêu đề cột: tự chỉnh độ rộng theo nội dung dài nhất --- */
+$("editorTable").addEventListener("dblclick", (e) => {
+  const th = e.target.closest('th[data-h="col"]');
+  if (!th || !ed) return;
+  const c = +th.dataset.c;
+  pushUndo(); ensureColW();
+  const cv = document.createElement("canvas").getContext("2d");
+  cv.font = "14px Arial";
+  let maxW = 54;
+  for (let r = 0; r < ed.grid.rows; r++) {
+    const a = anchorOf(ed.grid, r, c);
+    if (a.c !== c) continue;
+    const v = fmtVal(cellDisplayValue(ed.grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], r, c));
+    if (v) maxW = Math.max(maxW, cv.measureText(v).width + 24);
+  }
+  ed.grid.colW[c] = Math.min(420, Math.ceil(maxW));
+  renderEditor(); syncEditorInputs();
+  toast(`Đã tự chỉnh độ rộng cột ${colLetter(c)}.`);
+});
+
 /* --- Gộp cả vùng chọn (như Excel) --- */
 $("edMergeRange").addEventListener("click", () => {
   if (!edRange) return toast("Hãy kéo chuột chọn một vùng ô trước.", "warn");
   let { r1, c1, r2, c2 } = edRange;
-  if (r1 === r2 && c1 === c2) return toast("Vùng chọn chỉ có 1 ô — hãy kéo chọn nhiều ô hơn.", "warn");
   // Mở rộng vùng để không cắt ngang ô đã gộp sẵn
   let changed = true;
   while (changed) {
@@ -1143,6 +1312,17 @@ $("edMergeRange").addEventListener("click", () => {
       if (overlap && !inside) { r1 = Math.min(r1, m.r); c1 = Math.min(c1, m.c); r2 = Math.max(r2, m.r + m.rs - 1); c2 = Math.max(c2, m.c + m.cs - 1); changed = true; }
     }
   }
+  // Vùng chọn trùng đúng 1 ô đã gộp -> BỎ GỘP (đúng cơ chế nút Gộp ô của Sheets)
+  const exact = ed.grid.merges.find(m => m.r === r1 && m.c === c1 && m.r + m.rs - 1 === r2 && m.c + m.cs - 1 === c2);
+  if (exact) {
+    pushUndo();
+    ed.grid.merges = ed.grid.merges.filter(m => m !== exact);
+    edSel = { r: r1, c: c1 }; edRange = { r1, c1, r2, c2 };
+    renderEditor(); syncEditorInputs();
+    toast("Đã bỏ gộp ô.");
+    return;
+  }
+  if (r1 === r2 && c1 === c2) return toast("Vùng chọn chỉ có 1 ô — hãy kéo chọn nhiều ô hơn.", "warn");
   let hasRegs = false, hasContent = false;
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
     if (r === r1 && c === c1) continue;
@@ -1152,6 +1332,16 @@ $("edMergeRange").addEventListener("click", () => {
     else if (cell.text) hasContent = true;
   }
   if ((hasRegs || hasContent) && !confirm("Trong vùng chọn có ô chứa nội dung/đăng kí (ngoài ô góc trên–trái). Gộp vùng sẽ XÓA nội dung đó khi lưu. Tiếp tục?")) return;
+  // Ô neo trống chữ -> lấy nội dung của ô chữ đầu tiên có chữ trong vùng (như Sheets)
+  const aKey = keyOf(r1, c1);
+  const aCell = ed.grid.cells[aKey];
+  if (!aCell || (aCell.t === "text" && !aCell.text)) {
+    outerKeep: for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+      if (r === r1 && c === c1) continue;
+      const cl = ed.grid.cells[keyOf(r, c)];
+      if (cl?.t === "text" && cl.text) { ed.grid.cells[aKey] = { ...cl }; break outerKeep; }
+    }
+  }
   pushUndo();
   ed.grid.merges = ed.grid.merges.filter(m => !(m.r <= r2 && m.r + m.rs - 1 >= r1 && m.c <= c2 && m.c + m.cs - 1 >= c1));
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
@@ -1170,18 +1360,55 @@ $("edMergeRange").addEventListener("click", () => {
 function syncEditorInputs() {
   const cell = getCell(ed.grid, edSel.r, edSel.c);
   const key = fieldKeyFor(cell, edSel.r, edSel.c);
-  $("edNameBox").textContent = colLetter(edSel.c) + (edSel.r + 1);
+  const single = !edRange || (edRange.r1 === edRange.r2 && edRange.c1 === edRange.c2);
+  $("edNameBox").value = single
+    ? colLetter(edSel.c) + (edSel.r + 1)
+    : `${colLetter(edRange.c1)}${edRange.r1 + 1}:${colLetter(edRange.c2)}${edRange.r2 + 1}`;
   $("edCellText").value = cell.t === "text" ? (cell.text || "") : "";
   const isSlot = cell.t === "slot";
   const on = (id, v) => $(id).classList.toggle("on", !!v);
   on("edFmtBold", cell.bold); on("edFmtItalic", cell.i); on("edFmtUnder", cell.u); on("edFmtStrike", cell.s); on("edFmtHead", cell.head);
   on("edAlignLeft", cell.align === "left"); on("edAlignCenter", !cell.align || cell.align === "center"); on("edAlignRight", cell.align === "right");
+  on("edWrap", cell.wrap !== false);
+  on("edVaTop", cell.va === "top"); on("edVaMid", !cell.va || cell.va === "middle"); on("edVaBot", cell.va === "bottom");
+  $("edFontSize").value = cell.fs ? String(cell.fs) : "";
   if (cell.fg) $("edColorText").value = cell.fg;
   if (cell.bg) $("edColorBg").value = cell.bg;
   $("edCap").value = edSlotFields[key]?.cap || 5;
   $("edSelInfo").textContent = isSlot ? "ô ĐĂNG KÍ" : "ô chữ";
   $("edCellText").disabled = isSlot;
+  updateStats();
 }
+
+// Thống kê vùng chọn (Số lượng / Trung bình / Tổng) như thanh trạng thái của Sheets
+function updateStats() {
+  const el = $("edStats");
+  if (!el || !ed || !edRange) return;
+  const nums = [];
+  for (let r = edRange.r1; r <= edRange.r2; r++) for (let c = edRange.c1; c <= edRange.c2; c++) {
+    const v = cellNumeric(ed.grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], r, c, new Set());
+    if (v !== null) nums.push(v);
+  }
+  if (nums.length > 1) {
+    const sum = nums.reduce((a, b) => a + b, 0);
+    el.innerHTML = `Vùng chọn — Số lượng: <b>${nums.length}</b> • Trung bình: <b>${fmtVal(sum / nums.length)}</b> • Tổng: <b>${fmtVal(sum)}</b>`;
+  } else el.textContent = "";
+}
+
+// Gõ địa chỉ vào Name box rồi Enter -> nhảy tới ô/vùng đó
+$("edNameBox").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const m = $("edNameBox").value.trim().toUpperCase().match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
+  if (!m || !ed) return syncEditorInputs();
+  const c1 = letterToCol(m[1]), r1 = +m[2] - 1;
+  const c2 = m[3] ? letterToCol(m[3]) : c1, r2 = m[4] ? +m[4] - 1 : r1;
+  if (r1 < 0 || c1 < 0 || r1 >= ed.grid.rows || c1 >= ed.grid.cols) return syncEditorInputs();
+  edSel = anchorOf(ed.grid, r1, c1);
+  edRange = { r1: Math.min(r1, r2), c1: Math.min(c1, c2), r2: Math.min(ed.grid.rows - 1, Math.max(r1, r2)), c2: Math.min(ed.grid.cols - 1, Math.max(c1, c2)) };
+  renderEditor(); syncEditorInputs();
+  $("edNameBox").blur();
+});
 
 function setSelectedTextCell(patch) {
   const key = keyOf(edSel.r, edSel.c);
@@ -1191,13 +1418,27 @@ function setSelectedTextCell(patch) {
   renderEditor();
 }
 $("edCellText").addEventListener("input", () => setSelectedTextCell({ text: $("edCellText").value }));
+
+/* Định dạng áp cho CẢ VÙNG CHỌN (đúng cơ chế Sheets), bỏ qua ô đăng kí */
+function applyStyleRange(patch) {
+  if (!edRange) return;
+  pushUndo();
+  for (let r = edRange.r1; r <= edRange.r2; r++) for (let c = edRange.c1; c <= edRange.c2; c++) {
+    if (isCovered(ed.grid, r, c)) continue;
+    const key = keyOf(r, c);
+    const cell = ed.grid.cells[key];
+    if (cell?.t === "slot") continue;
+    const cur = cell || { t: "text", text: "", bold: false, head: false };
+    const p = typeof patch === "function" ? patch(cur) : patch;
+    if (p) ed.grid.cells[key] = { ...cur, ...p, t: "text" };
+  }
+  renderEditor(); syncEditorInputs();
+}
 function fmtToggle(id, prop) {
   $(id).addEventListener("click", () => {
     const cell = getCell(ed.grid, edSel.r, edSel.c);
     if (cell.t === "slot") return;
-    pushUndo();
-    setSelectedTextCell({ [prop]: !cell[prop] });
-    syncEditorInputs();
+    applyStyleRange((cur) => ({ [prop]: !cur[prop] }));
   });
 }
 fmtToggle("edFmtBold", "bold");
@@ -1205,13 +1446,40 @@ fmtToggle("edFmtItalic", "i");
 fmtToggle("edFmtUnder", "u");
 fmtToggle("edFmtStrike", "s");
 fmtToggle("edFmtHead", "head");
-$("edColorText").addEventListener("input", () => { setSelectedTextCell({ fg: $("edColorText").value }); });
-$("edColorBg").addEventListener("input", () => { setSelectedTextCell({ bg: $("edColorBg").value }); });
-$("edColorClear").addEventListener("click", () => { pushUndo(); setSelectedTextCell({ fg: null, bg: null }); syncEditorInputs(); });
-function fmtAlign(id, align) { $(id).addEventListener("click", () => { if (getCell(ed.grid, edSel.r, edSel.c).t === "slot") return; pushUndo(); setSelectedTextCell({ align }); syncEditorInputs(); }); }
+let lastColorPush = 0;
+function colorApply(prop, value) {
+  const now = Date.now();
+  if (now - lastColorPush > 800) { pushUndo(); lastColorPush = now; }
+  for (let r = edRange.r1; r <= edRange.r2; r++) for (let c = edRange.c1; c <= edRange.c2; c++) {
+    if (isCovered(ed.grid, r, c)) continue;
+    const key = keyOf(r, c);
+    const cell = ed.grid.cells[key];
+    if (cell?.t === "slot") continue;
+    const cur = cell || { t: "text", text: "", bold: false, head: false };
+    ed.grid.cells[key] = { ...cur, [prop]: value, t: "text" };
+  }
+  renderEditor();
+}
+$("edColorText").addEventListener("input", () => colorApply("fg", $("edColorText").value));
+$("edColorBg").addEventListener("input", () => colorApply("bg", $("edColorBg").value));
+$("edColorClear").addEventListener("click", () => applyStyleRange({ fg: null, bg: null }));
+function fmtAlign(id, align) { $(id).addEventListener("click", () => { if (getCell(ed.grid, edSel.r, edSel.c).t === "slot") return; applyStyleRange({ align }); }); }
 fmtAlign("edAlignLeft", "left");
 fmtAlign("edAlignCenter", "center");
 fmtAlign("edAlignRight", "right");
+$("edFontSize").addEventListener("change", () => {
+  const v = $("edFontSize").value;
+  applyStyleRange({ fs: v ? parseInt(v, 10) : null });
+});
+$("edWrap").addEventListener("click", () => {
+  const cell = getCell(ed.grid, edSel.r, edSel.c);
+  if (cell.t === "slot") return;
+  applyStyleRange((cur) => ({ wrap: cur.wrap === false ? true : false }));
+});
+function fmtVa(id, va) { $(id).addEventListener("click", () => { if (getCell(ed.grid, edSel.r, edSel.c).t === "slot") return; applyStyleRange({ va }); }); }
+fmtVa("edVaTop", "top");
+fmtVa("edVaMid", "middle");
+fmtVa("edVaBot", "bottom");
 
 $("edMakeText").addEventListener("click", () => {
   pushUndo();
@@ -1443,9 +1711,14 @@ function sheetToGrid(ws) {
   for (let r = minR; r <= maxR; r++) for (let c = minC; c <= maxC; c++) {
     const gr = r - minR, gc = c - minC;
     if (isCovered(grid, gr, gc)) continue;
-    const t = vals[keyOf(r, c)] || "";
+    let t = vals[keyOf(r, c)] || "";
     if (r === minR && t && !titleText) titleText = t;
     const isSlot = headerR >= 0 && r > headerR && c >= dayFrom;
+    // Giữ CÔNG THỨC của file Excel (ô chữ): hiển thị lại thành giá trị đã tính trên web
+    if (!isSlot) {
+      const rawCell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (rawCell?.f) t = "=" + rawCell.f;
+    }
     if (isSlot) {
       const id = nextSlotId++;
       grid.cells[keyOf(gr, gc)] = { t: "slot", slot: id };
@@ -1507,8 +1780,7 @@ $("btnImportHome").addEventListener("click", () => openImport("home"));
 $("btnCancelImport").addEventListener("click", () => $("modalImport").classList.add("hidden"));
 $("modalImport").addEventListener("click", (e) => { if (e.target === $("modalImport")) $("modalImport").classList.add("hidden"); });
 
-$("inputImportFile").addEventListener("change", async () => {
-  const file = $("inputImportFile").files?.[0];
+async function processImportFile(file) {
   if (!file) return;
   try {
     const buf = await file.arrayBuffer();
@@ -1541,6 +1813,25 @@ $("inputImportFile").addEventListener("change", async () => {
     console.error(err);
     toast("Đọc file Excel thất bại — hãy chắc chắn file là .xlsx hợp lệ.", "err");
   }
+}
+$("inputImportFile").addEventListener("change", () => {
+  const f = $("inputImportFile").files?.[0];
+  if (f) processImportFile(f);
+});
+
+/* Kéo thả file Excel thẳng vào trình dựng bảng (như file tham chiếu) */
+let edDragDepth = 0;
+$("viewEditor").addEventListener("dragenter", (e) => { e.preventDefault(); edDragDepth++; $("edDropOverlay").classList.remove("hidden"); });
+$("viewEditor").addEventListener("dragover", (e) => e.preventDefault());
+$("viewEditor").addEventListener("dragleave", () => { edDragDepth = Math.max(0, edDragDepth - 1); if (!edDragDepth) $("edDropOverlay").classList.add("hidden"); });
+$("viewEditor").addEventListener("drop", (e) => {
+  e.preventDefault();
+  edDragDepth = 0;
+  $("edDropOverlay").classList.add("hidden");
+  const f = e.dataTransfer?.files?.[0];
+  if (!f) return;
+  if (/\.(xlsx|xls)$/i.test(f.name)) { openImport("editor"); processImportFile(f); }
+  else toast("Hãy thả file Excel (.xlsx / .xls).", "warn");
 });
 
 $("btnDoImport").addEventListener("click", async () => {
@@ -1611,35 +1902,97 @@ $("edRedo").addEventListener("click", () => {
 });
 $("edImport").addEventListener("click", () => openImport("editor"));
 
+/* ===== Sao chép / Cắt / Dán có kèm định dạng (clipboard nội bộ + TSV hệ thống) ===== */
+let clipBuffer = null;
+function copyRange(cut) {
+  if (!edRange) return;
+  const { r1, c1, r2, c2 } = edRange;
+  const data = [], tsvRows = [];
+  for (let r = r1; r <= r2; r++) {
+    const row = [], tsv = [];
+    for (let c = c1; c <= c2; c++) {
+      const cell = ed.grid.cells[keyOf(r, c)];
+      row.push(cell ? JSON.parse(JSON.stringify(cell)) : null);
+      tsv.push(fmtVal(cellDisplayValue(ed.grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], r, c)));
+    }
+    data.push(row); tsvRows.push(tsv.join("\t"));
+  }
+  clipBuffer = { rows: r2 - r1 + 1, cols: c2 - c1 + 1, data, tsv: tsvRows.join("\n") };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(clipBuffer.tsv).catch(() => {});
+  if (cut) { clearRangeContent(); toast("Đã cắt vùng chọn."); }
+  else toast("Đã sao chép vùng chọn.");
+}
+function clearRangeContent() {
+  if (!edRange) return;
+  pushUndo();
+  for (let r = edRange.r1; r <= edRange.r2; r++) for (let c = edRange.c1; c <= edRange.c2; c++) {
+    if (isCovered(ed.grid, r, c)) continue;
+    const key = keyOf(r, c);
+    const cell = ed.grid.cells[key];
+    if (!cell) continue;
+    if (cell.t === "slot") { const fk = fieldKeyFor(cell, r, c); if (edSlotFields[fk]) edSlotFields[fk] = { ...edSlotFields[fk], preset: null }; }
+    else ed.grid.cells[key] = { ...cell, text: "" };
+  }
+  renderEditor(); syncEditorInputs();
+}
+function pasteBuffer() {
+  if (!clipBuffer) return false;
+  pushUndo();
+  for (let dr = 0; dr < clipBuffer.rows; dr++) for (let dc = 0; dc < clipBuffer.cols; dc++) {
+    const src = clipBuffer.data[dr][dc];
+    if (!src) continue;
+    const r = edSel.r + dr, c = edSel.c + dc;
+    if (r >= ed.grid.rows || c >= ed.grid.cols) continue;
+    const a = anchorOf(ed.grid, r, c);
+    const key = keyOf(a.r, a.c);
+    const cur = ed.grid.cells[key];
+    if (src.t === "slot") {
+      // Ô đăng kí dán sang chỗ mới: cấp ID mới, giữ số người tối đa, không chép người đã đăng kí
+      const srcField = null;
+      if (!ed.grid.nextSlot) ed.grid.nextSlot = 1;
+      const id = ed.grid.nextSlot++;
+      ed.grid.cells[key] = { t: "slot", slot: id };
+      edSlotFields[`s_${id}`] = { cap: 1, preset: null, regs: {} };
+    } else {
+      if (cur?.t === "slot") delete edSlotFields[fieldKeyFor(cur, a.r, a.c)];
+      ed.grid.cells[key] = JSON.parse(JSON.stringify(src));
+    }
+  }
+  renderEditor(); syncEditorInputs();
+  toast("Đã dán.");
+  return true;
+}
+
 document.addEventListener("keydown", (e) => {
   if (!ed || $("viewEditor").classList.contains("hidden")) return;
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   const grid = ed.grid;
+  const ctrl = e.ctrlKey || e.metaKey;
   const move = (dr, dc) => {
     e.preventDefault();
-    edSel.r = Math.max(0, Math.min(grid.rows - 1, edSel.r + dr));
-    edSel.c = Math.max(0, Math.min(grid.cols - 1, edSel.c + dc));
-    const a = anchorOf(grid, edSel.r, edSel.c); edSel = a;
+    let r = Math.max(0, Math.min(grid.rows - 1, edSel.r + dr));
+    let c = Math.max(0, Math.min(grid.cols - 1, edSel.c + dc));
+    const a = anchorOf(grid, r, c); edSel = a;
+    edRange = { r1: a.r, c1: a.c, r2: a.r, c2: a.c };
     renderEditor(); syncEditorInputs();
   };
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) $("edRedo").click(); else $("edUndo").click(); }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); $("edRedo").click(); }
+  if (ctrl && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) $("edRedo").click(); else $("edUndo").click(); }
+  else if (ctrl && e.key.toLowerCase() === "y") { e.preventDefault(); $("edRedo").click(); }
+  else if (ctrl && e.key.toLowerCase() === "b") { e.preventDefault(); $("edFmtBold").click(); }
+  else if (ctrl && e.key.toLowerCase() === "i") { e.preventDefault(); $("edFmtItalic").click(); }
+  else if (ctrl && e.key.toLowerCase() === "u") { e.preventDefault(); $("edFmtUnder").click(); }
+  else if (ctrl && e.key.toLowerCase() === "c") { e.preventDefault(); copyRange(false); }
+  else if (ctrl && e.key.toLowerCase() === "x") { e.preventDefault(); copyRange(true); }
+  else if (ctrl && e.key.toLowerCase() === "v") { if (clipBuffer) { e.preventDefault(); pasteBuffer(); } }
   else if (e.key === "ArrowUp") move(-1, 0);
   else if (e.key === "ArrowDown") move(1, 0);
   else if (e.key === "ArrowLeft") move(0, -1);
   else if (e.key === "ArrowRight") move(0, 1);
+  else if (e.key === "Tab") move(0, e.shiftKey ? -1 : 1);
   else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); openCellEditor(); }
-  else if (e.key === "Delete" || e.key === "Backspace") {
-    e.preventDefault();
-    const key = keyOf(edSel.r, edSel.c);
-    const cell = getCell(grid, edSel.r, edSel.c);
-    const fKey = fieldKeyFor(cell, edSel.r, edSel.c);
-    pushUndo();
-    if (cell.t === "slot" && edSlotFields[fKey]) edSlotFields[fKey] = { ...edSlotFields[fKey], preset: null };
-    else if (cell.t === "text") ed.grid.cells[key] = { ...cell, text: "" };
-    renderEditor(); syncEditorInputs();
-  }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); clearRangeContent(); }
+  else if (e.key.length === 1 && !ctrl && !e.altKey) { e.preventDefault(); openCellEditor(e.key); }
 });
 
 document.addEventListener("paste", (e) => {
@@ -1647,6 +2000,7 @@ document.addEventListener("paste", (e) => {
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea") return;
   const text = e.clipboardData?.getData("text") || "";
+  if (clipBuffer && text === clipBuffer.tsv) { e.preventDefault(); pasteBuffer(); return; }
   if (!text.includes("\t") && !text.includes("\n")) return;
   e.preventDefault();
   pushUndo();
