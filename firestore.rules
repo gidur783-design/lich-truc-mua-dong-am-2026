@@ -31,12 +31,19 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email != null
-        && request.auth.token.email.lower() in adminEmails();
+        && request.auth.token.email.lower() in adminEmails()
+        // Học cơ chế bản tham chiếu: email phải đã xác minh,
+        // NGOẠI TRỪ tài khoản mật khẩu nội bộ (khoasinhhoc@tinhnguyen.local
+        // không có hộp thư thật để xác minh).
+        && (request.auth.token.email_verified == true
+            || request.auth.token.firebase.sign_in_provider == 'password');
     }
 
-    // Key của ô đăng kí: r{row}_c{col}, ví dụ r1_c3
+    // Key của ô đăng kí — kiến trúc ID ổn định: s_<id> (ví dụ s_25).
+    // Vẫn chấp nhận khóa tọa độ cũ r{row}_c{col} cho các mục chưa di trú.
     function isSlotKey(k) {
-      return k is string && k.matches('^r[0-9]+_c[0-9]+$');
+      return k is string
+        && (k.matches('^s_[0-9]+$') || k.matches('^r[0-9]+_c[0-9]+$'));
     }
 
     function changedKeys() {

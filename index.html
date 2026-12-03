@@ -161,6 +161,7 @@
         <span class="flex-1"></span>
         <button id="edImport" class="tool-btn">📥 Nhập từ Excel</button>
         <button id="edUndo" class="tool-btn">↩ Hoàn tác</button>
+        <button id="edRedo" class="tool-btn">↪ Làm lại</button>
         <button id="edTemplate" class="tool-btn">📋 Nạp mẫu lịch trực (Ca × Địa điểm × Thứ)</button>
         <button id="edSave" class="bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2 rounded-lg">💾 Lưu & đăng bảng</button>
       </div>
@@ -329,6 +330,21 @@ function getCell(grid, r, c) {
   const a = anchorOf(grid, r, c);
   return grid.cells[keyOf(a.r, a.c)] || { t: "text", text: "", bold: false, head: false };
 }
+// Khóa field dữ liệu của 1 ô slot — kiến trúc học từ bản tham chiếu:
+// ô slot mang ID ổn định (cell.slot), field đăng kí khóa theo "s_<id>" nên
+// chèn/xóa/gộp dòng-cột KHÔNG bao giờ làm lệch dữ liệu đăng kí.
+// Ô cũ chưa có ID → fallback khóa tọa độ "r{r}_c{c}" (tương thích dữ liệu đã lưu).
+function fieldKeyFor(cell, r, c) {
+  return cell && cell.t === "slot" && cell.slot ? `s_${cell.slot}` : keyOf(r, c);
+}
+function friendlyError(e) {
+  const c = (e && e.code) || "";
+  if (c.includes("permission-denied")) return "Không có quyền thực hiện — hãy kiểm tra bạn đã đăng nhập đúng tài khoản chưa.";
+  if (c.includes("popup-blocked")) return "Trình duyệt đã chặn cửa sổ đăng nhập — hãy cho phép popup cho trang này.";
+  if (c.includes("popup-closed-by-user")) return "Cửa sổ đăng nhập đã bị đóng trước khi hoàn tất.";
+  if (c.includes("network") || c.includes("unavailable")) return "Lỗi mạng — kiểm tra kết nối rồi thử lại.";
+  return "Thao tác thất bại. Vui lòng thử lại sau.";
+}
 function slotCount(f) {
   if (!f) return 0;
   return (f.preset ? 1 : 0) + (f.regs ? Object.keys(f.regs).length : 0);
@@ -343,7 +359,7 @@ function slotStats(data) {
     if (isCovered(grid, r, c)) continue;
     const cell = grid.cells[keyOf(r, c)];
     if (cell?.t === "slot") {
-      const f = data[keyOf(r, c)];
+      const f = data[fieldKeyFor(cell, r, c)];
       cap += f?.cap || 0;
       filled += slotCount(f);
     }
@@ -360,6 +376,7 @@ function templateGrid() {
   const days = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6"];
   const SLOTS = 5;
   const g = emptyGrid(1 + shifts.length * locs.length * SLOTS, 2 + days.length);
+  let nextId = 1;
   const setText = (r, c, text, head = false, bold = false) => { g.cells[keyOf(r, c)] = { t: "text", text, head, bold }; };
   setText(0, 0, "Ca trực", true); setText(0, 1, "Địa điểm", true);
   days.forEach((d, i) => setText(0, 2 + i, d, true));
@@ -370,7 +387,7 @@ function templateGrid() {
       const locStart = row;
       setText(row, 1, loc, false, true);
       for (let i = 0; i < SLOTS; i++) {
-        for (let d = 0; d < days.length; d++) g.cells[keyOf(row, 2 + d)] = { t: "slot" };
+        for (let d = 0; d < days.length; d++) g.cells[keyOf(row, 2 + d)] = { t: "slot", slot: nextId++ };
         row++;
       }
       if (SLOTS > 1) g.merges.push({ r: locStart, c: 1, rs: SLOTS, cs: 1 });
@@ -379,6 +396,7 @@ function templateGrid() {
     const shiftRows = locs.length * SLOTS;
     if (shiftRows > 1) g.merges.push({ r: shiftStart, c: 0, rs: shiftRows, cs: 1 });
   }
+  g.nextSlot = nextId;
   return g;
 }
 
@@ -539,9 +557,10 @@ function renderEvent() {
 
   const table = $("eventTable");
   table.innerHTML = "";
-  table.appendChild(colgroupFor(grid.cols));
+  table.appendChild(colgroupFor(grid));
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
+    if (grid.rowH?.[r]) tr.style.height = grid.rowH[r] + "px";
     for (let c = 0; c < grid.cols; c++) {
       if (isCovered(grid, r, c)) continue;   // ô đã gộp: KHÔNG render lại <td> ở các dòng con
       if (r === 0 && titleCol >= 0 && c !== titleCol) continue;  // hàng tiêu đề: chỉ render 1 ô tràn hết bảng
@@ -552,7 +571,7 @@ function renderEvent() {
       else if (m) { td.rowSpan = m.rs; td.colSpan = m.cs; }
 
       if (cell.t === "slot") {
-        const key = keyOf(r, c);
+        const key = fieldKeyFor(cell, r, c);
         const f = data[key] || { cap: 0, regs: {} };
         const regs = f.regs || {};
         const entries = Object.entries(regs).sort((a, b) => (a[1].time?.seconds || 0) - (b[1].time?.seconds || 0));
@@ -616,8 +635,16 @@ async function handleDeletePreset(key) {
 /* ================= ĐĂNG KÍ / HỦY BẰNG TRANSACTION ================= */
 function describeCell(data, key) {
   // Mô tả vị trí ô bằng các ô chữ xung quanh (hàng trên cùng + cột đầu) cho dễ nhận biết
-  const { r, c } = parseKey(key);
   const grid = data.grid;
+  let pos = parseKey(key);
+  if (!pos) {
+    outer: for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      const cell = grid.cells[keyOf(r, c)];
+      if (cell?.t === "slot" && fieldKeyFor(cell, r, c) === key) { pos = { r, c }; break outer; }
+    }
+  }
+  if (!pos) return data.title || "";
+  const { r, c } = pos;
   let colHead = "", rowHead = "";
   for (let rr = r; rr >= 0; rr--) { const cell = getCell(grid, rr, c); if (cell.t === "text" && cell.head && cell.text) { colHead = cell.text; break; } }
   for (let cc = c; cc >= 0; cc--) { const cell = getCell(grid, r, cc); if (cell.t === "text" && cell.text) { rowHead = cell.text; break; } }
@@ -772,7 +799,7 @@ $("btnExport").addEventListener("click", () => {
       if (isCovered(grid, r, c)) { row.push(""); continue; }
       const cell = getCell(grid, r, c);
       if (cell.t === "slot") {
-        const f = data[keyOf(r, c)] || {};
+        const f = data[fieldKeyFor(cell, r, c)] || {};
         const regs = f.regs || {};
         const names = [f.preset, ...Object.values(regs).sort((a, b) => (a.time?.seconds || 0) - (b.time?.seconds || 0)).map(x => x.name)].filter(Boolean);
         row.push(names.map((n, i) => `${i + 1}. ${n}`).join(", "));
@@ -802,28 +829,39 @@ function openEditor() {
   const data = currentData();
   if (!isAdmin() || !data?.grid) return;
   ed = { eventId: currentEventId, grid: JSON.parse(JSON.stringify(data.grid)) };
+  if (!ed.grid.nextSlot) ed.grid.nextSlot = 1;
   edSlotFields = {}; edOriginalSlotKeys = new Set();
   for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++) {
-    const cell = ed.grid.cells[keyOf(r, c)];
+    const posKey = keyOf(r, c);
+    const cell = ed.grid.cells[posKey];
     if (cell?.t === "slot") {
-      const f = data[keyOf(r, c)] || { cap: 5, regs: {} };
-      edSlotFields[keyOf(r, c)] = { cap: f.cap || 5, preset: f.preset || null, regs: f.regs || {} };
-      edOriginalSlotKeys.add(keyOf(r, c));
+      // Ghi nhận mọi khóa gốc đang có trong dữ liệu để dọn dẹp khi lưu
+      if (data[posKey]) edOriginalSlotKeys.add(posKey);
+      if (!cell.slot) cell.slot = ed.grid.nextSlot++;
+      const nk = `s_${cell.slot}`;
+      if (data[nk]) edOriginalSlotKeys.add(nk);
+      const f = data[nk] || data[posKey] || { cap: 5, regs: {} };
+      edSlotFields[nk] = { cap: f.cap || 5, preset: f.preset || null, regs: f.regs || {} };
     }
   }
   edSel = { r: 0, c: 0 };
-  undoStack = [];
+  undoStack = []; redoStack = [];
   $("edEventTitle").textContent = data.title || "";
   showView("editor");
   renderEditor();
   syncEditorInputs();
 }
 
-function colgroupFor(cols) {
+function colgroupFor(grid) {
+  // Ưu tiên độ rộng cột lưu trong bảng (nhập từ Excel giữ nguyên tỉ lệ cột);
+  // chưa có thì chia mặc định: cột nhãn hẹp, các cột ngày chia đều.
   const cg = document.createElement("colgroup");
+  const cols = grid.cols;
+  const totalW = Array.isArray(grid.colW) && grid.colW.length === cols ? grid.colW.reduce((a, b) => a + (b || 120), 0) : 0;
   for (let c = 0; c < cols; c++) {
     const col = document.createElement("col");
-    col.style.width = c === 0 ? "12%" : c === 1 ? "16%" : `${72 / Math.max(1, cols - 2)}%`;
+    if (totalW) col.style.width = `${((grid.colW[c] || 120) / totalW) * 100}%`;
+    else col.style.width = c === 0 ? "12%" : c === 1 ? "16%" : `${72 / Math.max(1, cols - 2)}%`;
     cg.appendChild(col);
   }
   return cg;
@@ -833,9 +871,10 @@ function renderEditor() {
   const grid = ed.grid;
   const table = $("editorTable");
   table.innerHTML = "";
-  table.appendChild(colgroupFor(grid.cols));
+  table.appendChild(colgroupFor(grid));
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
+    if (grid.rowH?.[r]) tr.style.height = grid.rowH[r] + "px";
     for (let c = 0; c < grid.cols; c++) {
       if (isCovered(grid, r, c)) continue;
       const m = mergeAt(grid, r, c);
@@ -845,7 +884,7 @@ function renderEditor() {
       td.dataset.r = r; td.dataset.c = c;
       if (edSel.r === r && edSel.c === c) td.classList.add("selected");
       if (cell.t === "slot") {
-        const f = edSlotFields[keyOf(r, c)] || { cap: 5, regs: {} };
+        const f = edSlotFields[fieldKeyFor(cell, r, c)] || { cap: 5, regs: {} };
         const n = slotCount(f);
         td.style.background = "#f0fdf4";
         td.style.outline = "2px solid #22c55e"; td.style.outlineOffset = "-2px";
@@ -871,7 +910,7 @@ $("editorTable").addEventListener("click", (e) => {
 
 function syncEditorInputs() {
   const cell = getCell(ed.grid, edSel.r, edSel.c);
-  const key = keyOf(edSel.r, edSel.c);
+  const key = fieldKeyFor(cell, edSel.r, edSel.c);
   $("edCellText").value = cell.t === "text" ? (cell.text || "") : "";
   $("edCellBold").checked = !!cell.bold;
   $("edCellHead").checked = !!cell.head;
@@ -896,9 +935,11 @@ $("edCellHead").addEventListener("change", () => setSelectedTextCell({ head: $("
 $("edMakeText").addEventListener("click", () => {
   pushUndo();
   const key = keyOf(edSel.r, edSel.c);
-  const f = edSlotFields[key];
+  const cur = ed.grid.cells[key];
+  const fKey = fieldKeyFor(cur, edSel.r, edSel.c);
+  const f = edSlotFields[fKey];
   if (f && Object.keys(f.regs || {}).length && !confirm("Ô này đang có đăng kí. Đổi thành ô chữ sẽ XÓA các đăng kí đó khi lưu. Tiếp tục?")) return;
-  delete edSlotFields[key];
+  delete edSlotFields[fKey];
   ed.grid.cells[key] = { t: "text", text: $("edCellText").value || "", bold: $("edCellBold").checked, head: $("edCellHead").checked };
   renderEditor(); syncEditorInputs();
 });
@@ -906,9 +947,17 @@ $("edMakeSlot").addEventListener("click", () => {
   pushUndo();
   const key = keyOf(edSel.r, edSel.c);
   const cap = Math.min(100, Math.max(1, parseInt($("edCap").value, 10) || 5));
-  const old = edSlotFields[key];
-  edSlotFields[key] = { cap, preset: old?.preset || null, regs: old?.regs || {} };
-  ed.grid.cells[key] = { t: "slot" };
+  const cur = ed.grid.cells[key];
+  let fKey;
+  if (cur?.t === "slot" && cur.slot) fKey = `s_${cur.slot}`;
+  else {
+    if (!ed.grid.nextSlot) ed.grid.nextSlot = 1;
+    const id = ed.grid.nextSlot++;
+    ed.grid.cells[key] = { t: "slot", slot: id };
+    fKey = `s_${id}`;
+  }
+  const old = edSlotFields[fKey];
+  edSlotFields[fKey] = { cap, preset: old?.preset || null, regs: old?.regs || {} };
   renderEditor(); syncEditorInputs();
   toast(`Đã đặt ô hàng ${edSel.r + 1}, cột ${edSel.c + 1} là ô đăng kí (tối đa ${cap} người). Nhớ bấm Lưu.`);
 });
@@ -924,8 +973,8 @@ function remapKeys(map, fn) {
   return out;
 }
 function transformGrid(fn, mergeFn) {
+  // Chỉ dịch chuyển Ô (ID slot đi theo ô); field đăng kí khóa theo s_<id> nên giữ nguyên.
   ed.grid.cells = remapKeys(ed.grid.cells, fn);
-  edSlotFields = remapKeys(edSlotFields, fn);
   ed.grid.merges = ed.grid.merges.map(mergeFn).filter(Boolean);
 }
 function insertRow(at) {
@@ -935,6 +984,7 @@ function insertRow(at) {
     (r, c) => [r >= at ? r + 1 : r, c],
     (m) => { if (m.r >= at) return { ...m, r: m.r + 1 }; if (at < m.r + m.rs) return { ...m, rs: m.rs + 1 }; return m; }
   );
+  if (Array.isArray(ed.grid.rowH)) ed.grid.rowH.splice(at, 0, 30);
   ed.grid.rows++;
   renderEditor(); syncEditorInputs();
 }
@@ -945,11 +995,16 @@ function insertCol(at) {
     (r, c) => [r, c >= at ? c + 1 : c],
     (m) => { if (m.c >= at) return { ...m, c: m.c + 1 }; if (at < m.c + m.cs) return { ...m, cs: m.cs + 1 }; return m; }
   );
+  if (Array.isArray(ed.grid.colW)) ed.grid.colW.splice(at, 0, 120);
   ed.grid.cols++;
   renderEditor(); syncEditorInputs();
 }
-function rowHasRegs(r) { return Object.entries(edSlotFields).some(([k, f]) => parseKey(k)?.r === r && Object.keys(f.regs || {}).length); }
-function colHasRegs(c) { return Object.entries(edSlotFields).some(([k, f]) => parseKey(k)?.c === c && Object.keys(f.regs || {}).length); }
+function slotFieldAt(r, c) {
+  const cell = ed.grid.cells[keyOf(r, c)];
+  return cell?.t === "slot" ? edSlotFields[fieldKeyFor(cell, r, c)] : null;
+}
+function rowHasRegs(r) { for (let c = 0; c < ed.grid.cols; c++) { const f = slotFieldAt(r, c); if (f && Object.keys(f.regs || {}).length) return true; } return false; }
+function colHasRegs(c) { for (let r = 0; r < ed.grid.rows; r++) { const f = slotFieldAt(r, c); if (f && Object.keys(f.regs || {}).length) return true; } return false; }
 function deleteRow(at) {
   pushUndo();
   if (ed.grid.rows <= 1) return toast("Bảng phải có ít nhất 1 dòng.", "warn");
@@ -962,6 +1017,7 @@ function deleteRow(at) {
       return { ...m, rs: m.rs - 1, r: m.r > at ? m.r - 1 : m.r };
     }
   );
+  if (Array.isArray(ed.grid.rowH)) ed.grid.rowH.splice(at, 1);
   ed.grid.rows--;
   edSel.r = Math.min(edSel.r, ed.grid.rows - 1);
   renderEditor(); syncEditorInputs();
@@ -978,6 +1034,7 @@ function deleteCol(at) {
       return { ...m, cs: m.cs - 1, c: m.c > at ? m.c - 1 : m.c };
     }
   );
+  if (Array.isArray(ed.grid.colW)) ed.grid.colW.splice(at, 1);
   ed.grid.cols--;
   edSel.c = Math.min(edSel.c, ed.grid.cols - 1);
   renderEditor(); syncEditorInputs();
@@ -999,13 +1056,14 @@ function tryMerge(dir) {
   if (target.r >= ed.grid.rows || target.c >= ed.grid.cols) return toast("Đã tới mép bảng, không gộp thêm được.", "warn");
   const tKey = keyOf(target.r, target.c);
   const tCell = ed.grid.cells[tKey];
-  const tField = edSlotFields[tKey];
+  const tFKey = fieldKeyFor(tCell, target.r, target.c);
+  const tField = edSlotFields[tFKey];
   if (mergeAt(ed.grid, target.r, target.c)) return toast("Ô bên cạnh đang thuộc một ô gộp khác.", "warn");
   if ((tCell?.t === "text" && tCell.text) || tCell?.t === "slot" || (tField && Object.keys(tField.regs || {}).length)) {
     if (!confirm("Ô bên cạnh đang có nội dung/đăng kí — gộp vào sẽ XÓA nội dung đó khi lưu. Tiếp tục?")) return;
   }
   delete ed.grid.cells[tKey];
-  delete edSlotFields[tKey];
+  delete edSlotFields[tFKey];
   const grown = dir === "right" ? { ...base, cs: base.cs + 1 } : { ...base, rs: base.rs + 1 };
   ed.grid.merges = ed.grid.merges.filter(m => !(m.r === base.r && m.c === base.c));
   ed.grid.merges.push(grown);
@@ -1027,8 +1085,10 @@ $("edTemplate").addEventListener("click", () => {
   pushUndo();
   ed.grid = templateGrid();
   edSlotFields = {};
-  for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++)
-    if (ed.grid.cells[keyOf(r, c)]?.t === "slot") edSlotFields[keyOf(r, c)] = { cap: 1, preset: null, regs: {} };
+  for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++) {
+    const cell = ed.grid.cells[keyOf(r, c)];
+    if (cell?.t === "slot") edSlotFields[fieldKeyFor(cell, r, c)] = { cap: 1, preset: null, regs: {} };
+  }
   edSel = { r: 0, c: 0 };
   renderEditor(); syncEditorInputs();
   toast("Đã nạp mẫu. Sửa tên ca / địa điểm theo ý rồi bấm Lưu.");
@@ -1097,7 +1157,7 @@ function sheetToGrid(ws) {
     if (g.r >= 0 && g.c >= 0 && g.r < grid.rows && g.c < grid.cols && (g.rs > 1 || g.cs > 1)) grid.merges.push(g);
   }
   const slotFields = {};
-  let slots = 0, presets = 0, titleText = "";
+  let slots = 0, presets = 0, titleText = "", nextSlotId = 1;
   for (let r = minR; r <= maxR; r++) for (let c = minC; c <= maxC; c++) {
     const gr = r - minR, gc = c - minC;
     if (isCovered(grid, gr, gc)) continue;
@@ -1105,14 +1165,26 @@ function sheetToGrid(ws) {
     if (r === minR && t && !titleText) titleText = t;
     const isSlot = headerR >= 0 && r > headerR && c >= dayFrom;
     if (isSlot) {
-      grid.cells[keyOf(gr, gc)] = { t: "slot" };
-      slotFields[keyOf(gr, gc)] = { cap: 1, preset: t || null, regs: {} };
+      const id = nextSlotId++;
+      grid.cells[keyOf(gr, gc)] = { t: "slot", slot: id };
+      slotFields[`s_${id}`] = { cap: 1, preset: t || null, regs: {} };
       slots++; if (t) presets++;
     } else if (t || r === headerR) {
       const head = r === headerR || r === minR;
       grid.cells[keyOf(gr, gc)] = { t: "text", text: t, head, bold: head || c === caC || c === locC };
     }
   }
+  grid.nextSlot = nextSlotId;
+  // Giữ tỉ lệ cột & chiều cao dòng của file Excel gốc (học cơ chế bản tham chiếu)
+  const clampN = (v, a, b, dft) => { v = Math.round(v); return !v ? dft : Math.min(b, Math.max(a, v)); };
+  grid.colW = Array.from({ length: grid.cols }, (_, i) => {
+    const d = (ws["!cols"] || [])[minC + i];
+    return clampN(d ? (d.wpx || (d.wch ? d.wch * 7 + 8 : 0)) : 0, 40, 600, 120);
+  });
+  grid.rowH = Array.from({ length: grid.rows }, (_, i) => {
+    const d = (ws["!rows"] || [])[minR + i];
+    return clampN(d ? (d.hpx || (d.hpt ? d.hpt * 4 / 3 : 0)) : 0, 20, 400, 30);
+  });
   // Bỏ các dòng TRỐNG HOÀN TOÀN (không ô chữ, không ô đăng kí) — ví dụ dòng đệm
   // giữa tiêu đề và hàng đầu mục trong file Excel — để bảng web gọn như bảng tính.
   const usedRows = new Set();
@@ -1131,12 +1203,11 @@ function sheetToGrid(ws) {
       if (!inside.length) continue;
       g2.merges.push({ r: remap.get(inside[0]), c: m.c, rs: inside.length, cs: m.cs });
     }
-    const f2 = {};
-    for (const [k, f] of Object.entries(slotFields)) {
-      const [r, c] = k.slice(1).split("_c").map(Number);
-      f2[keyOf(remap.get(r), c)] = f;
-    }
-    return { grid: g2, slotFields: f2, titleText, stats: { rows: g2.rows, cols: g2.cols, slots, presets, headerFound: headerR >= 0 } };
+    g2.nextSlot = grid.nextSlot;
+    g2.colW = grid.colW;
+    g2.rowH = keepRows.map(r => grid.rowH[r]);
+    // Field đăng kí khóa theo s_<id> ổn định nên không cần dịch theo dòng
+    return { grid: g2, slotFields, titleText, stats: { rows: g2.rows, cols: g2.cols, slots, presets, headerFound: headerR >= 0 } };
   }
   return { grid, slotFields, titleText, stats: { rows: grid.rows, cols: grid.cols, slots, presets, headerFound: headerR >= 0 } };
 }
@@ -1229,19 +1300,32 @@ $("btnDoImport").addEventListener("click", async () => {
 
 /* ================= EDITOR: HOÀN TÁC / PHÍM TẮT / DÁN TỪ EXCEL ================= */
 let undoStack = [];
+let redoStack = [];
 function pushUndo() {
   if (!ed) return;
   undoStack.push(JSON.stringify({ g: ed.grid, f: edSlotFields }));
-  if (undoStack.length > 40) undoStack.shift();
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+}
+function applySnapshot(json) {
+  const { g, f } = JSON.parse(json);
+  ed.grid = g; edSlotFields = f;
+  edSel.r = Math.min(edSel.r, g.rows - 1); edSel.c = Math.min(edSel.c, g.cols - 1);
+  renderEditor(); syncEditorInputs();
 }
 $("edUndo").addEventListener("click", () => {
   const last = undoStack.pop();
   if (!last) return toast("Không còn bước nào để hoàn tác.", "warn");
-  const { g, f } = JSON.parse(last);
-  ed.grid = g; edSlotFields = f;
-  edSel.r = Math.min(edSel.r, g.rows - 1); edSel.c = Math.min(edSel.c, g.cols - 1);
-  renderEditor(); syncEditorInputs();
+  redoStack.push(JSON.stringify({ g: ed.grid, f: edSlotFields }));
+  applySnapshot(last);
   toast("Đã hoàn tác.");
+});
+$("edRedo").addEventListener("click", () => {
+  const next = redoStack.pop();
+  if (!next) return toast("Không còn bước nào để làm lại.", "warn");
+  undoStack.push(JSON.stringify({ g: ed.grid, f: edSlotFields }));
+  applySnapshot(next);
+  toast("Đã làm lại.");
 });
 $("edImport").addEventListener("click", () => openImport("editor"));
 
@@ -1257,7 +1341,9 @@ document.addEventListener("keydown", (e) => {
     const a = anchorOf(grid, edSel.r, edSel.c); edSel = a;
     renderEditor(); syncEditorInputs();
   };
-  if (e.key === "ArrowUp") move(-1, 0);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) $("edRedo").click(); else $("edUndo").click(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); $("edRedo").click(); }
+  else if (e.key === "ArrowUp") move(-1, 0);
   else if (e.key === "ArrowDown") move(1, 0);
   else if (e.key === "ArrowLeft") move(0, -1);
   else if (e.key === "ArrowRight") move(0, 1);
@@ -1266,8 +1352,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     const key = keyOf(edSel.r, edSel.c);
     const cell = getCell(grid, edSel.r, edSel.c);
+    const fKey = fieldKeyFor(cell, edSel.r, edSel.c);
     pushUndo();
-    if (cell.t === "slot" && edSlotFields[key]) edSlotFields[key] = { ...edSlotFields[key], preset: null };
+    if (cell.t === "slot" && edSlotFields[fKey]) edSlotFields[fKey] = { ...edSlotFields[fKey], preset: null };
     else if (cell.t === "text") ed.grid.cells[key] = { ...cell, text: "" };
     renderEditor(); syncEditorInputs();
   }
@@ -1281,19 +1368,19 @@ document.addEventListener("paste", (e) => {
   if (!text.includes("\t") && !text.includes("\n")) return;
   e.preventDefault();
   pushUndo();
-  const lines = text.replace(/\r/g, "").split("\n").filter((l, i, a) => !(i === a.length - 1 && l === ""));
-  lines.forEach((line, dr) => {
-    line.split("\t").forEach((val, dc) => {
+  parseTSV(text).forEach((rowVals, dr) => {
+    rowVals.forEach((val, dc) => {
       const r = edSel.r + dr, c = edSel.c + dc;
       if (r >= ed.grid.rows || c >= ed.grid.cols) return;
       const a = anchorOf(ed.grid, r, c);
       const key = keyOf(a.r, a.c);
       const v = val.trim();
-      if (ed.grid.cells[key]?.t === "slot" || edSlotFields[key]) {
-        edSlotFields[key] = { cap: edSlotFields[key]?.cap || 1, preset: v || null, regs: edSlotFields[key]?.regs || {} };
-        ed.grid.cells[key] = { t: "slot" };
+      const cell = ed.grid.cells[key];
+      if (cell?.t === "slot") {
+        const fKey = fieldKeyFor(cell, a.r, a.c);
+        edSlotFields[fKey] = { cap: edSlotFields[fKey]?.cap || 1, preset: v || null, regs: edSlotFields[fKey]?.regs || {} };
       } else {
-        const cur = ed.grid.cells[key] || { t: "text", text: "", bold: false, head: false };
+        const cur = cell || { t: "text", text: "", bold: false, head: false };
         ed.grid.cells[key] = { ...cur, t: "text", text: v };
       }
     });
@@ -1301,6 +1388,26 @@ document.addEventListener("paste", (e) => {
   renderEditor(); syncEditorInputs();
   toast("Đã dán dữ liệu từ Excel vào bảng.");
 });
+
+// Parser TSV hiểu ô bọc trong dấu ngoặc kép (chứa tab/xuống dòng) như Excel xuất ra
+function parseTSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  const t = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    }
+    else if (ch === '"') q = true;
+    else if (ch === "\t") { row.push(cur); cur = ""; }
+    else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += ch;
+  }
+  row.push(cur); rows.push(row);
+  while (rows.length && rows[rows.length - 1].every(v => v === "")) rows.pop();
+  return rows;
+}
 
 /* ---------- Khởi động ---------- */
 showView("home");
