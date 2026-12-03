@@ -1831,10 +1831,19 @@ $("inputImportFile").addEventListener("change", () => {
 });
 
 /* Kéo thả file Excel thẳng vào trình dựng bảng (như file tham chiếu) */
-function hideDropOverlay() { $("edDropOverlay").classList.add("hidden"); }
+let dropOverlayTimer = null;
+function hideDropOverlay() { $("edDropOverlay").classList.add("hidden"); if (dropOverlayTimer) { clearTimeout(dropOverlayTimer); dropOverlayTimer = null; } }
+function pokeDropOverlay() {
+  // Lớp phủ chỉ sống khi sự kiện dragover còn liên tục đến; ngừng kéo là tự tắt sau 0,7 giây — không bao giờ kẹt
+  $("edDropOverlay").classList.remove("hidden");
+  if (dropOverlayTimer) clearTimeout(dropOverlayTimer);
+  dropOverlayTimer = setTimeout(hideDropOverlay, 700);
+}
 function isFileDrag(e) { return [...(e.dataTransfer?.types || [])].includes("Files"); }
-$("viewEditor").addEventListener("dragenter", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); $("edDropOverlay").classList.remove("hidden"); });
-$("viewEditor").addEventListener("dragover", (e) => { if (isFileDrag(e)) e.preventDefault(); });
+$("viewEditor").addEventListener("dragenter", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); pokeDropOverlay(); });
+$("viewEditor").addEventListener("dragover", (e) => { if (!isFileDrag(e)) return; e.preventDefault(); pokeDropOverlay(); });
+document.addEventListener("mousedown", hideDropOverlay, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDropOverlay(); });
 $("viewEditor").addEventListener("drop", (e) => {
   if (!isFileDrag(e)) return;
   e.preventDefault();
