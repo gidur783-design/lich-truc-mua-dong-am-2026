@@ -15,8 +15,8 @@
   .table-wrap::-webkit-scrollbar-track { background: #fee2e2; }
 
   /* ===== Bảng chuẩn Excel: collapse + fixed, viền lưới 1px, căn giữa dọc ===== */
-  table.grid { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 720px; }
-  table.grid td { border: 1px solid #d4d4d8; padding: 6px 8px; vertical-align: middle; font-size: 13.5px; background: #fff; overflow: hidden; }
+  table.bgrid { border-collapse: collapse; table-layout: fixed; width: 100%; min-width: 720px; }
+  table.bgrid td { border: 1px solid #d4d4d8; padding: 6px 8px; vertical-align: middle; font-size: 13.5px; background: #fff; overflow: hidden; }
   td.cell-head { background: #b91c1c; color: #fff; font-weight: 700; text-align: center; }
   td.cell-bold { font-weight: 700; }
   td.cell-group { text-align: center; font-weight: 700; }
@@ -37,7 +37,7 @@
   table.editor td { cursor: pointer; }
   table.editor td:hover { outline: 2px solid #fca5a5; outline-offset: -2px; }
   table.editor td.selected { outline: 3px solid #dc2626 !important; outline-offset: -3px; background: #fef2f2; }
-table.editor td.in-range { background: #eff6ff !important; box-shadow: inset 0 0 0 2px #2563eb; }
+table.editor td.in-range { background: #fef2f2 !important; box-shadow: inset 0 0 0 2px #f87171; }
 table.editor td { cursor: cell; }
 /* ===== Giao diện bảng tính kiểu Sheets (Admin) — tông đỏ trắng ===== */
 .sheet-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; border: 1px solid #e5e7eb; border-bottom: none; border-radius: 12px 12px 0 0; padding: 6px 8px; margin-top: 12px; }
@@ -53,7 +53,11 @@ table.editor td { cursor: cell; }
 .sheet-formula .fx { font-style: italic; color: #9ca3af; font-size: 13px; }
 .sheet-formula input[type="text"] { flex: 1; min-width: 160px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 5px 8px; font-size: 14px; outline: none; }
 .sheet-formula input[type="text"]:focus { border-color: #dc2626; }
-.sheet-wrap { position: relative; border-radius: 0 0 12px 12px; }
+.sheet-wrap { position: relative; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; overflow: auto; max-height: 72vh; background: #fff; }
+table.sheet { min-width: 100%; }
+table.sheet th[data-h="col"] { position: sticky; top: 0; z-index: 6; }
+table.sheet th[data-h="row"] { position: sticky; left: 0; z-index: 5; }
+table.sheet th[data-corner] { position: sticky; top: 0; left: 0; z-index: 7; }
 table.sheet th.hdr { background: #f9fafb; color: #6b7280; font-weight: 600; font-size: 11px; text-align: center; border: 1px solid #d4d4d8; padding: 2px 4px; user-select: none; }
 table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 #cellEditor { position: absolute; z-index: 30; border: 2px solid #dc2626; padding: 4px 6px; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
@@ -142,7 +146,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     </div>
 
     <div class="table-wrap bg-white rounded-xl shadow border border-red-200 mt-3">
-      <table class="grid text-sm" id="eventTable" aria-label="Bảng đăng kí"></table>
+      <table class="bgrid text-sm" id="eventTable" aria-label="Bảng đăng kí"></table>
     </div>
     <p id="evHint" class="text-xs text-gray-500 mt-3 text-center">💡 Bấm vào ô còn trống để đăng ký. Di chuột vào tên của bạn để hiện nút × nếu muốn hủy đăng ký.</p>
   </section>
@@ -207,7 +211,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     </div>
 
     <div class="table-wrap sheet-wrap bg-white shadow border border-red-200">
-      <table class="grid editor sheet text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
+      <table class="bgrid editor sheet text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
       <input id="cellEditor" class="hidden" />
     </div>
     <div id="edStats" class="text-xs text-gray-600 mt-1 h-4"></div>
@@ -327,7 +331,7 @@ const ADMIN_EMAIL = "gidur783@gmail.com";
 const ADMIN_USERNAME = "khoasinhhoc";
 const ADMIN_EMAIL_DOMAIN = "tinhnguyen.local";
 const ADMIN_EMAILS = [ADMIN_EMAIL, `${ADMIN_USERNAME}@${ADMIN_EMAIL_DOMAIN}`];
-const MAX_ROWS = 40, MAX_COLS = 14;
+const MAX_ROWS = 100, MAX_COLS = 100;
 
 /* ================= KHỞI TẠO & TRẠNG THÁI ================= */
 const app  = initializeApp(firebaseConfig);
@@ -373,6 +377,33 @@ function toast(msg, type = "ok") {
 ====================================================== */
 function emptyGrid(rows = 5, cols = 5) {
   return { rows, cols, cells: {}, merges: [] };
+}
+// Vùng làm việc của trình dựng bảng: tối thiểu 100 dòng × 100 cột như Sheets;
+// khi Lưu, phần trống thừa ở rìa phải/dưới được tự cắt để dữ liệu gọn nhẹ.
+const SHEET_MIN_ROWS = 100, SHEET_MIN_COLS = 100;
+function padGridTo(grid, minRows, minCols) {
+  if (grid.rows < minRows) {
+    if (Array.isArray(grid.rowH)) while (grid.rowH.length < minRows) grid.rowH.push(32);
+    grid.rows = minRows;
+  }
+  if (grid.cols < minCols) {
+    if (Array.isArray(grid.colW)) while (grid.colW.length < minCols) grid.colW.push(120);
+    grid.cols = minCols;
+  }
+}
+function trimGrid(grid) {
+  let maxR = -1, maxC = -1;
+  for (const k of Object.keys(grid.cells)) {
+    const parts = k.split("_");
+    const r = parseInt(parts[0].slice(1), 10), c = parseInt(parts[1].slice(1), 10);
+    if (!isNaN(r) && r > maxR) maxR = r;
+    if (!isNaN(c) && c > maxC) maxC = c;
+  }
+  for (const m of grid.merges) { maxR = Math.max(maxR, m.r + m.rs - 1); maxC = Math.max(maxC, m.c + m.cs - 1); }
+  grid.rows = Math.min(grid.rows, Math.max(5, maxR + 3));
+  grid.cols = Math.min(grid.cols, Math.max(5, maxC + 3));
+  if (Array.isArray(grid.rowH)) grid.rowH.length = grid.rows;
+  if (Array.isArray(grid.colW)) grid.colW.length = grid.cols;
 }
 function mergeAt(grid, r, c) {
   return grid.merges.find(m => r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs) || null;
@@ -993,6 +1024,7 @@ function openEditor() {
       edSlotFields[nk] = { cap: f.cap || 5, preset: f.preset || null, regs: f.regs || {} };
     }
   }
+  padGridTo(ed.grid, SHEET_MIN_ROWS, SHEET_MIN_COLS);
   edSel = { r: 0, c: 0 };
   edAnchor = { r: 0, c: 0 }; edFocus = { r: 0, c: 0 };
   edRange = null;
@@ -1025,13 +1057,15 @@ function renderEditor() {
   // Colgroup: cot so dong (46px) + cac cot du lieu
   const cg = document.createElement("colgroup");
   const gutter = document.createElement("col"); gutter.style.width = "46px"; cg.appendChild(gutter);
-  const totalW = Array.isArray(grid.colW) && grid.colW.length === grid.cols ? grid.colW.reduce((a, b) => a + (b || 120), 0) : 0;
+  let sumW = 46;
   for (let c = 0; c < grid.cols; c++) {
     const col = document.createElement("col");
-    if (totalW) col.style.width = `${((grid.colW[c] || 120) / totalW) * 100}%`;
-    else col.style.width = c === 0 ? "12%" : c === 1 ? "16%" : `${72 / Math.max(1, grid.cols - 2)}%`;
+    const w = grid.colW?.[c] || (c === 0 ? 150 : c === 1 ? 180 : 120);
+    col.style.width = w + "px";
+    sumW += w;
     cg.appendChild(col);
   }
+  table.style.width = sumW + "px";
   table.appendChild(cg);
   // Hang tieu de cot: A, B, C...
   const htr = document.createElement("tr");
@@ -1114,7 +1148,7 @@ function ensureColW() {
   const grid = ed.grid;
   if (Array.isArray(grid.colW) && grid.colW.length === grid.cols) return;
   const cols = $("editorTable").querySelectorAll("col");
-  grid.colW = Array.from({ length: grid.cols }, (_, i) => Math.round(cols[i]?.getBoundingClientRect().width) || 120);
+  grid.colW = Array.from({ length: grid.cols }, (_, i) => Math.round(cols[i + 1]?.getBoundingClientRect().width) || 120);
 }
 function ensureRowH() {
   const grid = ed.grid;
@@ -1123,8 +1157,11 @@ function ensureRowH() {
   grid.rowH = Array.from({ length: grid.rows }, (_, i) => Math.round(trs[i + 1]?.getBoundingClientRect().height) || 30);
 }
 function applyColW() {
-  const grid = ed.grid, total = grid.colW.reduce((a, b) => a + b, 0) || 1;
-  $("editorTable").querySelectorAll("col").forEach((col, i) => { col.style.width = `${(grid.colW[i] / total) * 100}%`; });
+  const grid = ed.grid;
+  const cols = $("editorTable").querySelectorAll("col");
+  let sum = 46;
+  grid.colW.forEach((w, i) => { if (cols[i + 1]) cols[i + 1].style.width = w + "px"; sum += w; });
+  $("editorTable").style.width = sum + "px";
 }
 $("editorTable").addEventListener("mousedown", (e) => {
   if (!ed) return;
@@ -1437,14 +1474,24 @@ $("edNameBox").addEventListener("keydown", (e) => {
   $("edNameBox").blur();
 });
 
-function setSelectedTextCell(patch) {
+function setSelectedTextCell(patch, light = false) {
   const key = keyOf(edSel.r, edSel.c);
   const cur = ed.grid.cells[key] || { t: "text", text: "", bold: false, head: false };
   if (cur.t === "slot") return;
   ed.grid.cells[key] = { ...cur, ...patch, t: "text" };
+  if (light) {
+    const td = $("editorTable").querySelector(`td[data-r="${edSel.r}"][data-c="${edSel.c}"]`);
+    if (td) td.textContent = fmtVal(cellDisplayValue(ed.grid, (cl, rr, cc) => edSlotFields[fieldKeyFor(cl, rr, cc)], edSel.r, edSel.c));
+    return;
+  }
   renderEditor();
 }
-$("edCellText").addEventListener("input", () => setSelectedTextCell({ text: $("edCellText").value }));
+let fxRenderTimer = null;
+$("edCellText").addEventListener("input", () => {
+  setSelectedTextCell({ text: $("edCellText").value }, true);
+  clearTimeout(fxRenderTimer);
+  fxRenderTimer = setTimeout(() => { if (ed) { renderEditor(); syncEditorInputs(); } }, 300);
+});
 
 /* Định dạng áp cho CẢ VÙNG CHỌN (đúng cơ chế Sheets), bỏ qua ô đăng kí */
 function applyStyleRange(patch) {
@@ -1660,6 +1707,7 @@ $("edTemplate").addEventListener("click", () => {
   if (!confirm("Nạp mẫu lịch trực sẽ THAY bảng nháp hiện tại (đúng cấu trúc Excel của Khoa: 4 ca × 3 địa điểm × 5 thứ, mỗi ô 5 dòng slot). Tiếp tục?")) return;
   pushUndo();
   ed.grid = templateGrid();
+  padGridTo(ed.grid, SHEET_MIN_ROWS, SHEET_MIN_COLS);
   edRange = null;
   edSlotFields = {};
   for (let r = 0; r < ed.grid.rows; r++) for (let c = 0; c < ed.grid.cols; c++) {
@@ -1676,6 +1724,7 @@ $("edSave").addEventListener("click", async () => {
   if (!isAdmin() || !ed || isBusy) return;
   isBusy = true; $("edSave").disabled = true; $("edSave").textContent = "Đang lưu…";
   try {
+    trimGrid(ed.grid);
     const payload = { grid: ed.grid };
     for (const [k, v] of Object.entries(edSlotFields)) payload[k] = v;
     for (const k of edOriginalSlotKeys) if (!(k in edSlotFields)) payload[k] = deleteField();
@@ -1859,6 +1908,7 @@ $("btnDoImport").addEventListener("click", async () => {
     if (!parsed) return;
     pushUndo();
     ed.grid = JSON.parse(JSON.stringify(parsed.grid));
+    padGridTo(ed.grid, SHEET_MIN_ROWS, SHEET_MIN_COLS);
     edSlotFields = JSON.parse(JSON.stringify(parsed.slotFields));
     edSel = { r: 0, c: 0 };
     renderEditor(); syncEditorInputs();
