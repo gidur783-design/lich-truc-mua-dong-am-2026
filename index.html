@@ -39,6 +39,24 @@
   table.editor td.selected { outline: 3px solid #dc2626 !important; outline-offset: -3px; background: #fef2f2; }
 table.editor td.in-range { background: #eff6ff !important; box-shadow: inset 0 0 0 2px #2563eb; }
 table.editor td { cursor: cell; }
+/* ===== Giao diện bảng tính kiểu Sheets (Admin) — tông đỏ trắng ===== */
+.sheet-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; border: 1px solid #e5e7eb; border-bottom: none; border-radius: 12px 12px 0 0; padding: 6px 8px; margin-top: 12px; }
+.st-btn { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: #374151; background: transparent; border: 1px solid transparent; cursor: pointer; }
+.st-btn:hover { background: #fef2f2; border-color: #fecaca; }
+.st-btn.on { background: #dc2626; color: #fff; }
+.st-sep { width: 1px; height: 22px; background: #e5e7eb; margin: 0 4px; }
+.st-color { position: relative; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: bold; cursor: pointer; overflow: hidden; }
+.st-color:hover { background: #fef2f2; }
+.st-color input[type="color"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sheet-formula { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff; border: 1px solid #e5e7eb; padding: 6px 8px; }
+.name-box { min-width: 56px; text-align: center; font-weight: bold; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+.sheet-formula .fx { font-style: italic; color: #9ca3af; font-size: 13px; }
+.sheet-formula input[type="text"] { flex: 1; min-width: 160px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 5px 8px; font-size: 14px; outline: none; }
+.sheet-formula input[type="text"]:focus { border-color: #dc2626; }
+.sheet-wrap { position: relative; border-radius: 0 0 12px 12px; }
+table.sheet th.hdr { background: #f9fafb; color: #6b7280; font-weight: 600; font-size: 11px; text-align: center; border: 1px solid #d4d4d8; padding: 2px 4px; user-select: none; }
+table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
+#cellEditor { position: absolute; z-index: 30; border: 2px solid #dc2626; padding: 4px 6px; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
   .tool-btn { font-size: 12px; font-weight: 700; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
   .tool-btn:hover { background: #fef2f2; border-color: #fca5a5; }
   .tool-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -124,56 +142,61 @@ table.editor td { cursor: cell; }
     <p id="evHint" class="text-xs text-gray-500 mt-3 text-center">💡 Bấm vào ô còn trống để đăng ký. Di chuột vào tên của bạn để hiện nút × nếu muốn hủy đăng ký.</p>
   </section>
 
-  <!-- ============ VIEW: TRÌNH DỰNG BẢNG (Admin) ============ -->
+  <!-- ============ VIEW: TRÌNH DỰNG BẢNG (Admin) — kiểu Sheets, đỏ trắng ============ -->
   <section id="viewEditor" class="hidden">
-    <button id="btnBackFromEditor" class="tool-btn mb-3">← Quay lại mục (không lưu)</button>
-    <h2 class="text-xl font-bold text-red-800">Dựng bảng: <span id="edEventTitle"></span></h2>
-    <p class="text-sm text-gray-600 mt-1">Bấm vào 1 ô để chọn, rồi dùng thanh công cụ: gõ chữ cho ô nhãn, hoặc đặt ô đó thành <b>ô đăng kí</b> và đặt số người tối đa. Thêm/xóa dòng, cột và gộp ô thoải mái như Excel.</p>
-
-    <div class="bg-white border border-gray-300 rounded-xl p-3 mt-3 flex flex-col gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-gray-500 w-full sm:w-auto">NỘI DUNG Ô ĐANG CHỌN:</span>
-        <input id="edCellText" type="text" placeholder="Chữ trong ô (Ca 1, Thứ 2, địa điểm…)" class="flex-1 min-w-[180px] border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-1.5 text-sm outline-none" />
-        <label class="text-sm flex items-center gap-1"><input id="edCellBold" type="checkbox" class="w-4 h-4" /> In đậm</label>
-        <label class="text-sm flex items-center gap-1"><input id="edCellHead" type="checkbox" class="w-4 h-4" /> Ô tiêu đề (đỏ)</label>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-gray-500 w-full sm:w-auto">LOẠI Ô:</span>
-        <button id="edMakeText" class="tool-btn">Đặt là ô chữ</button>
-        <span class="flex items-center gap-1 text-sm">Ô đăng kí, tối đa
-          <input id="edCap" type="number" min="1" max="100" value="5" class="w-16 border-2 border-gray-300 rounded-lg px-2 py-1 text-sm" /> người
-        </span>
-        <button id="edMakeSlot" class="tool-btn">Đặt là ô đăng kí</button>
-        <span id="edSelInfo" class="text-xs text-gray-500"></span>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-gray-500 w-full sm:w-auto">DÒNG / CỘT:</span>
-        <button id="edRowAbove" class="tool-btn">+ Dòng trên</button>
-        <button id="edRowBelow" class="tool-btn">+ Dòng dưới</button>
-        <button id="edRowDel" class="tool-btn">− Xóa dòng</button>
-        <button id="edColLeft" class="tool-btn">+ Cột trái</button>
-        <button id="edColRight" class="tool-btn">+ Cột phải</button>
-        <button id="edColDel" class="tool-btn">− Xóa cột</button>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-gray-500 w-full sm:w-auto">GỘP Ô:</span>
-        <button id="edMergeRight" class="tool-btn">Gộp sang phải →</button>
-        <button id="edMergeDown" class="tool-btn">Gộp xuống ↓</button>
-        <button id="edUnmerge" class="tool-btn">Tách ô đã gộp</button>
-        <button id="edMergeRange" class="tool-btn">🧩 Gộp vùng chọn</button>
-        <span class="flex-1"></span>
-        <button id="edImport" class="tool-btn">📥 Nhập từ Excel</button>
-        <button id="edUndo" class="tool-btn">↩ Hoàn tác</button>
-        <button id="edRedo" class="tool-btn">↪ Làm lại</button>
-        <button id="edTemplate" class="tool-btn">📋 Nạp mẫu lịch trực (Ca × Địa điểm × Thứ)</button>
-        <button id="edSave" class="bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2 rounded-lg">💾 Lưu & đăng bảng</button>
-      </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnBackFromEditor" class="tool-btn">← Quay lại mục (không lưu)</button>
+      <h2 class="text-lg font-bold text-red-800">Dựng bảng: <span id="edEventTitle"></span></h2>
+      <span class="flex-1"></span>
+      <button id="edImport" class="tool-btn">📥 Nhập từ Excel</button>
+      <button id="edTemplate" class="tool-btn">📋 Nạp mẫu lịch trực</button>
+      <button id="edSave" class="bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2 rounded-lg">💾 Lưu & đăng bảng</button>
     </div>
 
-    <div class="table-wrap bg-white rounded-xl shadow border border-red-200 mt-3">
-      <table class="grid editor text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
+    <div class="sheet-toolbar">
+      <button id="edUndo" class="st-btn" title="Hoàn tác (Ctrl+Z)">↩</button>
+      <button id="edRedo" class="st-btn" title="Làm lại (Ctrl+Y)">↪</button>
+      <span class="st-sep"></span>
+      <button id="edFmtBold" class="st-btn font-bold" title="In đậm">B</button>
+      <button id="edFmtItalic" class="st-btn italic" title="In nghiêng">I</button>
+      <button id="edFmtUnder" class="st-btn underline" title="Gạch chân">U</button>
+      <button id="edFmtStrike" class="st-btn line-through" title="Gạch ngang">S</button>
+      <button id="edFmtHead" class="st-btn" title="Ô tiêu đề (nền đỏ, chữ trắng)">Tiêu đề</button>
+      <span class="st-sep"></span>
+      <label class="st-color" title="Màu chữ">A<input id="edColorText" type="color" value="#111827" /></label>
+      <label class="st-color" title="Màu nền ô">▦<input id="edColorBg" type="color" value="#ffffff" /></label>
+      <button id="edColorClear" class="st-btn" title="Xóa màu chữ / màu nền">⌫ màu</button>
+      <span class="st-sep"></span>
+      <button id="edAlignLeft" class="st-btn" title="Căn trái">⬅</button>
+      <button id="edAlignCenter" class="st-btn" title="Căn giữa">⬌</button>
+      <button id="edAlignRight" class="st-btn" title="Căn phải">➡</button>
+      <span class="st-sep"></span>
+      <button id="edMergeRange" class="st-btn" title="Gộp vùng đang chọn">🧩 Gộp ô</button>
+      <button id="edUnmerge" class="st-btn" title="Tách ô đã gộp">Tách ô</button>
+      <span class="st-sep"></span>
+      <button id="edRowAbove" class="st-btn">+ Dòng trên</button>
+      <button id="edRowBelow" class="st-btn">+ Dòng dưới</button>
+      <button id="edRowDel" class="st-btn">− Dòng</button>
+      <button id="edColLeft" class="st-btn">+ Cột trái</button>
+      <button id="edColRight" class="st-btn">+ Cột phải</button>
+      <button id="edColDel" class="st-btn">− Cột</button>
     </div>
-    <p class="text-xs text-gray-500 mt-2">Dùng như Excel: <b>kéo chuột qua nhiều ô</b> để chọn 1 vùng rồi bấm “🧩 Gộp vùng chọn”; <b>kéo mép phải của ô</b> để giãn độ rộng cột, <b>kéo mép dưới</b> để giãn chiều cao dòng. Ô đăng kí được viền xanh lá. Xóa dòng/cột hoặc đổi ô đăng kí thành ô chữ sẽ xóa luôn đăng kí đang có trong ô đó — hệ thống sẽ hỏi lại trước.</p>
+
+    <div class="sheet-formula">
+      <span id="edNameBox" class="name-box">A1</span>
+      <span class="fx">fx</span>
+      <input id="edCellText" type="text" placeholder="Nội dung ô đang chọn…" />
+      <span class="flex items-center gap-1 text-sm">Ô đăng kí, tối đa <input id="edCap" type="number" min="1" max="100" value="5" class="w-16 border border-gray-300 rounded px-2 py-1" /> người</span>
+      <button id="edMakeSlot" class="tool-btn">Đặt là ô đăng kí</button>
+      <button id="edMakeText" class="tool-btn">Đặt là ô chữ</button>
+      <span id="edSelInfo" class="text-xs text-gray-500"></span>
+    </div>
+
+    <div class="table-wrap sheet-wrap bg-white shadow border border-red-200">
+      <table class="grid editor sheet text-sm" id="editorTable" aria-label="Bảng đang dựng"></table>
+      <input id="cellEditor" class="hidden" />
+    </div>
+    <p class="text-xs text-gray-500 mt-2">Dùng như Sheets/Excel: <b>kéo chuột qua nhiều ô</b> để chọn vùng rồi bấm “🧩 Gộp ô”; <b>nhấp đúp</b> vào ô để sửa chữ ngay trong ô; <b>kéo mép phải của ô/tiêu đề cột</b> để giãn cột, <b>kéo mép dưới</b> để giãn dòng; bấm chữ cái đầu cột hoặc số đầu dòng để chọn cả cột/dòng. Ô đăng kí được viền xanh lá.</p>
   </section>
 </main>
 
@@ -337,6 +360,21 @@ function getCell(grid, r, c) {
 // ô slot mang ID ổn định (cell.slot), field đăng kí khóa theo "s_<id>" nên
 // chèn/xóa/gộp dòng-cột KHÔNG bao giờ làm lệch dữ liệu đăng kí.
 // Ô cũ chưa có ID → fallback khóa tọa độ "r{r}_c{c}" (tương thích dữ liệu đã lưu).
+function colLetter(c) {
+  let out = "";
+  do { out = String.fromCharCode(65 + (c % 26)) + out; c = Math.floor(c / 26) - 1; } while (c >= 0);
+  return out;
+}
+// Áp định dạng mở rộng của ô chữ (màu nền/chữ, căn lề, nghiêng/gạch) — học từ giao diện Sheets
+function applyCellStyle(td, cell) {
+  if (!cell) return;
+  if (cell.bg) td.style.background = cell.bg;
+  if (cell.fg) td.style.color = cell.fg;
+  if (cell.align) td.style.textAlign = cell.align;
+  if (cell.i) td.style.fontStyle = "italic";
+  const dec = [cell.u ? "underline" : "", cell.s ? "line-through" : ""].filter(Boolean).join(" ");
+  if (dec) td.style.textDecoration = dec;
+}
 function fieldKeyFor(cell, r, c) {
   return cell && cell.t === "slot" && cell.slot ? `s_${cell.slot}` : keyOf(r, c);
 }
@@ -598,6 +636,7 @@ function renderEvent() {
         if (cell.head) td.className = "cell-head";
         else if (m && m.rs > 1) td.className = "cell-group";
         else if (cell.bold) td.className = "cell-bold";
+        applyCellStyle(td, cell);
       }
       tr.appendChild(td);
     }
@@ -876,10 +915,38 @@ function renderEditor() {
   const grid = ed.grid;
   const table = $("editorTable");
   table.innerHTML = "";
-  table.appendChild(colgroupFor(grid));
+  // Colgroup: cot so dong (46px) + cac cot du lieu
+  const cg = document.createElement("colgroup");
+  const gutter = document.createElement("col"); gutter.style.width = "46px"; cg.appendChild(gutter);
+  const totalW = Array.isArray(grid.colW) && grid.colW.length === grid.cols ? grid.colW.reduce((a, b) => a + (b || 120), 0) : 0;
+  for (let c = 0; c < grid.cols; c++) {
+    const col = document.createElement("col");
+    if (totalW) col.style.width = `${((grid.colW[c] || 120) / totalW) * 100}%`;
+    else col.style.width = c === 0 ? "12%" : c === 1 ? "16%" : `${72 / Math.max(1, grid.cols - 2)}%`;
+    cg.appendChild(col);
+  }
+  table.appendChild(cg);
+  // Hang tieu de cot: A, B, C...
+  const htr = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.className = "hdr"; corner.dataset.corner = "1"; corner.title = "Chọn tất cả";
+  htr.appendChild(corner);
+  for (let c = 0; c < grid.cols; c++) {
+    const th = document.createElement("th");
+    th.className = "hdr" + (edRange && c >= edRange.c1 && c <= edRange.c2 ? " hdr-on" : "");
+    th.dataset.h = "col"; th.dataset.c = c;
+    th.textContent = colLetter(c);
+    htr.appendChild(th);
+  }
+  table.appendChild(htr);
   for (let r = 0; r < grid.rows; r++) {
     const tr = document.createElement("tr");
     if (grid.rowH?.[r]) tr.style.height = grid.rowH[r] + "px";
+    const nth = document.createElement("th");
+    nth.className = "hdr" + (edRange && r >= edRange.r1 && r <= edRange.r2 ? " hdr-on" : "");
+    nth.dataset.h = "row"; nth.dataset.r = r;
+    nth.textContent = r + 1;
+    tr.appendChild(nth);
     for (let c = 0; c < grid.cols; c++) {
       if (isCovered(grid, r, c)) continue;
       const m = mergeAt(grid, r, c);
@@ -899,6 +966,7 @@ function renderEditor() {
         td.textContent = cell.text || "";
         if (cell.head) td.className = "cell-head";
         else if (cell.bold) td.className = "cell-bold";
+        applyCellStyle(td, cell);
       }
       tr.appendChild(td);
     }
@@ -919,6 +987,10 @@ $("editorTable").addEventListener("click", (e) => {
 /* --- Chuột kiểu Excel: kéo chọn vùng + kéo giãn cột/dòng --- */
 let dragSel = null, resizeCtx = null, suppressClick = false;
 function paintRange() {
+  $("editorTable").querySelectorAll("th[data-h]").forEach(th => {
+    if (th.dataset.h === "col") th.classList.toggle("hdr-on", !!edRange && +th.dataset.c >= edRange.c1 && +th.dataset.c <= edRange.c2);
+    else th.classList.toggle("hdr-on", !!edRange && +th.dataset.r >= edRange.r1 && +th.dataset.r <= edRange.r2);
+  });
   $("editorTable").querySelectorAll("td").forEach(td => {
     const r = +td.dataset.r, c = +td.dataset.c;
     td.classList.toggle("selected", edSel.r === r && edSel.c === c);
@@ -935,15 +1007,39 @@ function ensureRowH() {
   const grid = ed.grid;
   if (Array.isArray(grid.rowH) && grid.rowH.length === grid.rows) return;
   const trs = $("editorTable").querySelectorAll("tr");
-  grid.rowH = Array.from({ length: grid.rows }, (_, i) => Math.round(trs[i]?.getBoundingClientRect().height) || 30);
+  grid.rowH = Array.from({ length: grid.rows }, (_, i) => Math.round(trs[i + 1]?.getBoundingClientRect().height) || 30);
 }
 function applyColW() {
   const grid = ed.grid, total = grid.colW.reduce((a, b) => a + b, 0) || 1;
   $("editorTable").querySelectorAll("col").forEach((col, i) => { col.style.width = `${(grid.colW[i] / total) * 100}%`; });
 }
 $("editorTable").addEventListener("mousedown", (e) => {
+  if (!ed) return;
+  const th = e.target.closest("th[data-h], th[data-corner]");
+  if (th) {
+    if (th.dataset.corner) {
+      edSel = { r: 0, c: 0 };
+      edRange = { r1: 0, c1: 0, r2: ed.grid.rows - 1, c2: ed.grid.cols - 1 };
+      paintRange(); syncEditorInputs();
+      return;
+    }
+    const rect = th.getBoundingClientRect();
+    if (th.dataset.h === "col") {
+      const c = +th.dataset.c;
+      if (e.clientX >= rect.right - 7) { pushUndo(); ensureColW(); resizeCtx = { type: "col", idx: c, start: e.clientX, w: ed.grid.colW[c] }; e.preventDefault(); return; }
+      edSel = { r: 0, c };
+      edRange = { r1: 0, c1: c, r2: ed.grid.rows - 1, c2: c };
+    } else {
+      const r = +th.dataset.r;
+      if (e.clientY >= rect.bottom - 7) { pushUndo(); ensureRowH(); resizeCtx = { type: "row", idx: r, start: e.clientY, w: ed.grid.rowH[r] }; e.preventDefault(); return; }
+      edSel = { r, c: 0 };
+      edRange = { r1: r, c1: 0, r2: r, c2: ed.grid.cols - 1 };
+    }
+    paintRange(); syncEditorInputs();
+    return;
+  }
   const td = e.target.closest("td");
-  if (!td || !ed) return;
+  if (!td) return;
   const r = +td.dataset.r, c = +td.dataset.c;
   const rect = td.getBoundingClientRect();
   const m = mergeAt(ed.grid, r, c);
@@ -972,7 +1068,7 @@ $("editorTable").addEventListener("mousemove", (e) => {
       ? Math.min(600, Math.max(40, Math.round(resizeCtx.w + d)))
       : Math.min(400, Math.max(20, Math.round(resizeCtx.w + d)));
     if (resizeCtx.type === "col") { ed.grid.colW[resizeCtx.idx] = nv; applyColW(); }
-    else { ed.grid.rowH[resizeCtx.idx] = nv; const tr = $("editorTable").querySelectorAll("tr")[resizeCtx.idx]; if (tr) tr.style.height = nv + "px"; }
+    else { ed.grid.rowH[resizeCtx.idx] = nv; const tr = $("editorTable").querySelectorAll("tr")[resizeCtx.idx + 1]; if (tr) tr.style.height = nv + "px"; }
     return;
   }
   const td = e.target.closest("td");
@@ -993,6 +1089,44 @@ document.addEventListener("mouseup", () => {
   if (resizeCtx) { resizeCtx = null; suppressClick = true; renderEditor(); syncEditorInputs(); }
   else if (dragSel) { dragSel = null; suppressClick = true; }
 });
+
+/* --- Sửa chữ ngay trong ô (kiểu Sheets) --- */
+let cellEditing = null;
+function openCellEditor() {
+  const cell = getCell(ed.grid, edSel.r, edSel.c);
+  if (cell.t === "slot") return;
+  const td = $("editorTable").querySelector(`td[data-r="${edSel.r}"][data-c="${edSel.c}"]`);
+  if (!td) return;
+  const wrap = $("editorTable").closest(".sheet-wrap");
+  const wr = wrap.getBoundingClientRect(), trr = td.getBoundingClientRect();
+  const inp = $("cellEditor");
+  inp.value = cell.text || "";
+  inp.classList.remove("hidden");
+  inp.style.left = (trr.left - wr.left + wrap.scrollLeft) + "px";
+  inp.style.top = (trr.top - wr.top + wrap.scrollTop) + "px";
+  inp.style.width = trr.width + "px";
+  inp.style.height = trr.height + "px";
+  cellEditing = { r: edSel.r, c: edSel.c };
+  inp.focus(); inp.select();
+}
+function closeCellEditor(commit) {
+  if (!cellEditing) return;
+  const inp = $("cellEditor");
+  if (commit) {
+    const key = keyOf(cellEditing.r, cellEditing.c);
+    const cur = ed.grid.cells[key] || { t: "text", text: "", bold: false, head: false };
+    if (cur.t !== "slot") { pushUndo(); ed.grid.cells[key] = { ...cur, t: "text", text: inp.value }; }
+  }
+  cellEditing = null;
+  inp.classList.add("hidden");
+  renderEditor(); syncEditorInputs();
+}
+$("cellEditor").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); closeCellEditor(true); }
+  else if (e.key === "Escape") { e.preventDefault(); closeCellEditor(false); }
+});
+$("cellEditor").addEventListener("blur", () => closeCellEditor(true));
+$("editorTable").addEventListener("dblclick", (e) => { if (e.target.closest("td")) openCellEditor(); });
 
 /* --- Gộp cả vùng chọn (như Excel) --- */
 $("edMergeRange").addEventListener("click", () => {
@@ -1036,14 +1170,17 @@ $("edMergeRange").addEventListener("click", () => {
 function syncEditorInputs() {
   const cell = getCell(ed.grid, edSel.r, edSel.c);
   const key = fieldKeyFor(cell, edSel.r, edSel.c);
+  $("edNameBox").textContent = colLetter(edSel.c) + (edSel.r + 1);
   $("edCellText").value = cell.t === "text" ? (cell.text || "") : "";
-  $("edCellBold").checked = !!cell.bold;
-  $("edCellHead").checked = !!cell.head;
+  const isSlot = cell.t === "slot";
+  const on = (id, v) => $(id).classList.toggle("on", !!v);
+  on("edFmtBold", cell.bold); on("edFmtItalic", cell.i); on("edFmtUnder", cell.u); on("edFmtStrike", cell.s); on("edFmtHead", cell.head);
+  on("edAlignLeft", cell.align === "left"); on("edAlignCenter", !cell.align || cell.align === "center"); on("edAlignRight", cell.align === "right");
+  if (cell.fg) $("edColorText").value = cell.fg;
+  if (cell.bg) $("edColorBg").value = cell.bg;
   $("edCap").value = edSlotFields[key]?.cap || 5;
-  $("edSelInfo").textContent = `Đang chọn: hàng ${edSel.r + 1}, cột ${edSel.c + 1} — ${cell.t === "slot" ? "ô ĐĂNG KÍ" : "ô chữ"}`;
-  $("edCellText").disabled = cell.t === "slot";
-  $("edCellBold").disabled = cell.t === "slot";
-  $("edCellHead").disabled = cell.t === "slot";
+  $("edSelInfo").textContent = isSlot ? "ô ĐĂNG KÍ" : "ô chữ";
+  $("edCellText").disabled = isSlot;
 }
 
 function setSelectedTextCell(patch) {
@@ -1054,8 +1191,27 @@ function setSelectedTextCell(patch) {
   renderEditor();
 }
 $("edCellText").addEventListener("input", () => setSelectedTextCell({ text: $("edCellText").value }));
-$("edCellBold").addEventListener("change", () => setSelectedTextCell({ bold: $("edCellBold").checked }));
-$("edCellHead").addEventListener("change", () => setSelectedTextCell({ head: $("edCellHead").checked }));
+function fmtToggle(id, prop) {
+  $(id).addEventListener("click", () => {
+    const cell = getCell(ed.grid, edSel.r, edSel.c);
+    if (cell.t === "slot") return;
+    pushUndo();
+    setSelectedTextCell({ [prop]: !cell[prop] });
+    syncEditorInputs();
+  });
+}
+fmtToggle("edFmtBold", "bold");
+fmtToggle("edFmtItalic", "i");
+fmtToggle("edFmtUnder", "u");
+fmtToggle("edFmtStrike", "s");
+fmtToggle("edFmtHead", "head");
+$("edColorText").addEventListener("input", () => { setSelectedTextCell({ fg: $("edColorText").value }); });
+$("edColorBg").addEventListener("input", () => { setSelectedTextCell({ bg: $("edColorBg").value }); });
+$("edColorClear").addEventListener("click", () => { pushUndo(); setSelectedTextCell({ fg: null, bg: null }); syncEditorInputs(); });
+function fmtAlign(id, align) { $(id).addEventListener("click", () => { if (getCell(ed.grid, edSel.r, edSel.c).t === "slot") return; pushUndo(); setSelectedTextCell({ align }); syncEditorInputs(); }); }
+fmtAlign("edAlignLeft", "left");
+fmtAlign("edAlignCenter", "center");
+fmtAlign("edAlignRight", "right");
 
 $("edMakeText").addEventListener("click", () => {
   pushUndo();
@@ -1065,7 +1221,8 @@ $("edMakeText").addEventListener("click", () => {
   const f = edSlotFields[fKey];
   if (f && Object.keys(f.regs || {}).length && !confirm("Ô này đang có đăng kí. Đổi thành ô chữ sẽ XÓA các đăng kí đó khi lưu. Tiếp tục?")) return;
   delete edSlotFields[fKey];
-  ed.grid.cells[key] = { t: "text", text: $("edCellText").value || "", bold: $("edCellBold").checked, head: $("edCellHead").checked };
+  const base = cur?.t === "text" ? cur : { t: "text", text: "", bold: false, head: false };
+  ed.grid.cells[key] = { ...base, t: "text", text: $("edCellText").value || base.text || "" };
   renderEditor(); syncEditorInputs();
 });
 $("edMakeSlot").addEventListener("click", () => {
@@ -1195,8 +1352,6 @@ function tryMerge(dir) {
   ed.grid.merges.push(grown);
   renderEditor(); syncEditorInputs();
 }
-$("edMergeRight").addEventListener("click", () => tryMerge("right"));
-$("edMergeDown").addEventListener("click", () => tryMerge("down"));
 $("edUnmerge").addEventListener("click", () => {
   pushUndo();
   const { r, c } = edSel;
@@ -1474,7 +1629,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowDown") move(1, 0);
   else if (e.key === "ArrowLeft") move(0, -1);
   else if (e.key === "ArrowRight") move(0, 1);
-  else if (e.key === "Enter") { e.preventDefault(); if (getCell(grid, edSel.r, edSel.c).t === "text") $("edCellText").focus(); }
+  else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); openCellEditor(); }
   else if (e.key === "Delete" || e.key === "Backspace") {
     e.preventDefault();
     const key = keyOf(edSel.r, edSel.c);
