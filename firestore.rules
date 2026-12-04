@@ -131,6 +131,27 @@ service cloud.firestore {
         );
     }
 
+    // ===== v6: HỒ SƠ SINH VIÊN users/{uid} = { name, cls, sid, email, updatedAt } =====
+    // Sinh viên tự đọc/ghi đúng hồ sơ của mình; Admin đọc được tất cả (để thống kê).
+    match /users/{uid} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'cls', 'sid', 'email', 'updatedAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.cls is string
+        && request.resource.data.cls.size() >= 1
+        && request.resource.data.cls.size() <= 40
+        && request.resource.data.sid is string
+        && request.resource.data.sid.size() >= 3
+        && request.resource.data.sid.size() <= 20;
+      allow delete: if isAdmin();
+    }
+
     // Mọi collection / document khác (kể cả schedules cũ của v1): chặn hết
     match /{document=**} {
       allow read, write: if false;

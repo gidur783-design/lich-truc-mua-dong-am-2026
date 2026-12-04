@@ -29,6 +29,21 @@
   .slot-mine .slot-name { color: #15803d; font-weight: 700; }
   .reg-hint { opacity: 0; color: #dc2626; font-weight: 700; font-size: 12px; text-align: center; transition: opacity .15s; }
   td.slot-clickable:hover .reg-hint { opacity: 1; }
+  /* ===== v11: điện thoại — ô đăng kí thành Ô VUÔNG, bảng vừa màn hình ===== */
+  @media (max-width: 768px) {
+    #eventTable { min-width: 0 !important; width: 100% !important; }
+    #eventTable col { width: auto !important; }
+    #eventTable col:nth-child(1) { width: 15% !important; }
+    #eventTable col:nth-child(2) { width: 19% !important; }
+    #eventTable td { padding: 2px; font-size: 11px; }
+    td.cell-slot .slot-box { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; padding: 1px; }
+    td.cell-slot .slot-line { min-height: 0; justify-content: center; gap: 2px; }
+    td.cell-slot .slot-name { font-size: 10px; line-height: 1.2; text-align: center; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    td.cell-slot .reg-hint { opacity: 1; font-size: 0; }
+    td.cell-slot .reg-hint::after { content: "+"; font-size: 20px; font-weight: 700; color: #dc2626; }
+    td.cell-slot .btn-del { opacity: 1; width: 16px; height: 16px; font-size: 11px; }
+    #eventTable td.cell-head { font-size: 11px; padding: 4px 2px; }
+  }
   .btn-del { flex: none; width: 18px; height: 18px; line-height: 1; font-size: 12px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .15s; }
   td:hover .btn-del, .btn-del:focus-visible { opacity: 1; }
   .btn-del:hover { background: #991b1b; }
@@ -97,6 +112,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập bằng Google</button>
       <button id="btnAdminLogin" class="bg-red-950 text-white font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-black">🔑 Đăng nhập Admin</button>
       <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
+      <button id="btnProfile" class="hidden bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">👤 Thông tin của tôi</button>
     </div>
   </div>
 </header>
@@ -110,6 +126,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <div class="flex gap-2">
         <button id="btnImportHome" class="hidden bg-green-600 hover:bg-green-500 text-white font-bold text-sm px-4 py-2 rounded-lg">📥 Nhập từ Excel (Admin)</button>
         <button id="btnNewEvent" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg">+ Tạo mục mới (Admin)</button>
+        <button id="btnStats" class="hidden bg-gray-900 hover:bg-black text-white font-bold text-sm px-4 py-2 rounded-lg">📊 Thống kê (Admin)</button>
       </div>
     </div>
     <p id="homeHint" class="text-sm text-gray-600 mb-3">Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí.</p>
@@ -149,6 +166,27 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <table class="bgrid text-sm" id="eventTable" aria-label="Bảng đăng kí"></table>
     </div>
     <p id="evHint" class="text-xs text-gray-500 mt-3 text-center">💡 Bấm vào ô còn trống để đăng ký. Di chuột vào tên của bạn để hiện nút × nếu muốn hủy đăng ký.</p>
+  </section>
+
+  <!-- ============ VIEW: THỐNG KÊ TÌNH NGUYỆN (Admin) ============ -->
+  <section id="viewStats" class="hidden">
+    <button id="btnBackStats" class="tool-btn mb-3">← Quay lại danh sách mục</button>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-xl md:text-2xl font-bold text-red-800">📊 Thống kê tham gia tình nguyện</h2>
+      <button id="btnExportStats" class="bg-green-600 hover:bg-green-500 text-white font-bold text-sm px-4 py-2 rounded-lg">⬇ Xuất Excel (.xlsx)</button>
+    </div>
+    <p id="statsSummary" class="text-sm text-gray-600 mt-1">Đang tải…</p>
+    <div class="table-wrap bg-white rounded-xl shadow border border-red-200 mt-3">
+      <table class="w-full text-sm" aria-label="Bảng thống kê tình nguyện">
+        <thead>
+          <tr class="bg-red-700 text-white text-left">
+            <th class="px-3 py-2">STT</th><th class="px-3 py-2">Họ và tên</th><th class="px-3 py-2">Lớp</th><th class="px-3 py-2">Mã sinh viên</th><th class="px-3 py-2 text-center">Số mục tham gia</th><th class="px-3 py-2 text-center">Tổng số buổi</th>
+          </tr>
+        </thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+    </div>
+    <p class="text-xs text-gray-500 mt-3">Xếp hạng theo tổng số buổi giảm dần. Chỉ tính đăng kí qua web (tên có sẵn nhập từ Excel không tính). Thông tin Lớp / Mã sinh viên lấy từ hồ sơ sinh viên tự điền sau khi đăng nhập.</p>
   </section>
 
   <!-- ============ VIEW: TRÌNH DỰNG BẢNG (Admin) — kiểu Sheets, đỏ trắng ============ -->
@@ -289,13 +327,30 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 </div>
 
 <!-- ============ MODAL ĐĂNG KÍ Ô ============ -->
+<div id="modalProfile" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
+    <h2 class="text-lg font-bold text-red-700">👤 Thông tin sinh viên</h2>
+    <p class="text-sm text-gray-600 mt-1">Điền thông tin của bạn để đăng kí tình nguyện. Thông tin này dùng để điểm danh và thống kê — hãy điền đúng nhé.</p>
+    <label class="block text-sm font-bold mt-4 mb-1" for="inputProfName">Họ và tên</label>
+    <input id="inputProfName" type="text" maxlength="60" placeholder="Ví dụ: Nguyễn Văn A" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <label class="block text-sm font-bold mt-3 mb-1" for="inputProfClass">Lớp</label>
+    <input id="inputProfClass" type="text" maxlength="40" placeholder="Ví dụ: K47 Sinh học A" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <label class="block text-sm font-bold mt-3 mb-1" for="inputProfSid">Mã sinh viên</label>
+    <input id="inputProfSid" type="text" maxlength="20" placeholder="Ví dụ: 24714024" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+    <div class="flex gap-2 mt-5">
+      <button id="btnCancelProfile" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Để sau</button>
+      <button id="btnSaveProfile" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Lưu thông tin</button>
+    </div>
+  </div>
+</div>
+
 <div id="modalReg" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
   <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
     <h2 class="text-lg font-bold text-red-700">Xác nhận đăng kí</h2>
     <p id="regCellInfo" class="text-sm text-gray-600 mt-1"></p>
     <label class="block text-sm font-bold mt-4 mb-1" for="inputName">Họ và tên</label>
-    <input id="inputName" type="text" maxlength="60" placeholder="Ví dụ: Nguyễn Văn A" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
-    <p class="text-xs text-gray-500 mt-1">Tên này hiện công khai trong ô cho mọi người cùng thấy.</p>
+    <input id="inputName" type="text" maxlength="60" readonly class="w-full border-2 border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 outline-none" />
+    <p class="text-xs text-gray-500 mt-1">Tên lấy từ “Thông tin của tôi” và hiện công khai trong ô. Muốn sửa, bấm nút 👤 Thông tin của tôi ở đầu trang.</p>
     <div class="flex gap-2 mt-5">
       <button id="btnCancelReg" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
       <button id="btnConfirmReg" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Xác nhận đăng kí</button>
@@ -312,7 +367,7 @@ import {
   getRedirectResult, onAuthStateChanged, signOut, signInWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
-  getFirestore, collection, doc, onSnapshot, runTransaction, setDoc,
+  getFirestore, collection, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc,
   updateDoc, deleteDoc, deleteField, Timestamp, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
@@ -338,6 +393,50 @@ const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db   = getFirestore(app);
 const eventsCol = collection(db, "events");
+const usersCol = collection(db, "users");
+
+/* ================= HỒ SƠ SINH VIÊN (users/{uid}) ================= */
+let myProfile = null;   // null = chưa tải; {} = chưa điền
+function profileComplete(p = myProfile) {
+  return !!p && (p.name || "").trim().length >= 2 && (p.cls || "").trim().length >= 1 && (p.sid || "").trim().length >= 3;
+}
+async function loadMyProfile() {
+  if (!currentUser) { myProfile = null; return; }
+  try {
+    const snap = await getDoc(doc(db, "users", currentUser.uid));
+    myProfile = snap.exists() ? snap.data() : {};
+  } catch (e) { console.error(e); myProfile = {}; }
+}
+function openProfileModal() {
+  if (!currentUser) return;
+  $("inputProfName").value = myProfile?.name || currentUser.displayName || "";
+  $("inputProfClass").value = myProfile?.cls || "";
+  $("inputProfSid").value = myProfile?.sid || "";
+  $("modalProfile").classList.remove("hidden");
+  setTimeout(() => $("inputProfName").focus(), 50);
+}
+function closeProfileModal() { $("modalProfile").classList.add("hidden"); }
+$("btnProfile").addEventListener("click", openProfileModal);
+$("btnCancelProfile").addEventListener("click", closeProfileModal);
+$("modalProfile").addEventListener("click", (e) => { if (e.target === $("modalProfile")) closeProfileModal(); });
+$("btnSaveProfile").addEventListener("click", async () => {
+  if (!currentUser || isBusy) return;
+  const name = $("inputProfName").value.trim().replace(/\s+/g, " ");
+  const cls = $("inputProfClass").value.trim().replace(/\s+/g, " ");
+  const sid = $("inputProfSid").value.trim().replace(/\s+/g, "");
+  if (name.length < 2 || name.length > 60) return toast("Họ và tên phải từ 2–60 ký tự.", "warn");
+  if (cls.length < 1 || cls.length > 40) return toast("Hãy điền Lớp của bạn.", "warn");
+  if (sid.length < 3 || sid.length > 20) return toast("Mã sinh viên phải từ 3–20 ký tự.", "warn");
+  isBusy = true; $("btnSaveProfile").disabled = true; $("btnSaveProfile").textContent = "Đang lưu…";
+  try {
+    await setDoc(doc(db, "users", currentUser.uid), { name, cls, sid, email: currentUser.email, updatedAt: Timestamp.now() });
+    myProfile = { name, cls, sid, email: currentUser.email };
+    closeProfileModal();
+    toast("Đã lưu thông tin sinh viên. Giờ bạn đăng kí được rồi!");
+    if (currentEventId && !$("viewEvent").classList.contains("hidden")) renderEvent();
+  } catch (e) { console.error(e); toast("Lưu thông tin thất bại. Thử lại sau.", "err"); }
+  finally { isBusy = false; $("btnSaveProfile").disabled = false; $("btnSaveProfile").textContent = "Lưu thông tin"; }
+});
 
 let currentUser = null;
 let eventsMap = {};          // id -> data của document events/{id}
@@ -627,20 +726,31 @@ $("btnDoAdminLogin").addEventListener("click", async () => {
     else toast("Đăng nhập Admin thất bại: " + (err.message || err.code), "err");
   } finally { isBusy = false; $("btnDoAdminLogin").disabled = false; $("btnDoAdminLogin").textContent = "Đăng nhập"; }
 });
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  myProfile = null;
   $("btnLogin").classList.toggle("hidden", !!user);
   $("btnAdminLogin").classList.toggle("hidden", !!user);
   $("btnLogout").classList.toggle("hidden", !user);
+  $("btnProfile").classList.toggle("hidden", !user);
   $("userBadge").classList.toggle("hidden", !user);
   if (user) $("userBadge").textContent = `👤 ${user.displayName || ""} (${user.email})${isAdmin() ? " — ADMIN" : ""}`;
   $("btnNewEvent").classList.toggle("hidden", !isAdmin());
   $("btnImportHome").classList.toggle("hidden", !isAdmin());
+  $("btnStats").classList.toggle("hidden", !isAdmin());
   $("homeHint").textContent = !user
     ? "Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí."
     : isAdmin() ? "Bạn là Admin — tạo mục mới hoặc bấm “Sửa bảng” trong từng mục để dựng bảng." : "Bấm vào 1 mục đang mở để đăng kí.";
   renderHome();
   if (currentEventId && !$("viewEvent").classList.contains("hidden")) renderEvent();
+  if (user) {
+    await loadMyProfile();
+    if (!isAdmin() && !profileComplete()) {
+      $("homeHint").textContent = "Hãy điền thông tin sinh viên (Họ và tên, Lớp, Mã sinh viên) trước khi đăng kí nhé.";
+      openProfileModal();
+    }
+    if (currentEventId && !$("viewEvent").classList.contains("hidden")) renderEvent();
+  }
 });
 
 /* ================= TRANG CHỦ: DANH SÁCH MỤC ================= */
@@ -681,11 +791,88 @@ $("eventList").addEventListener("click", (e) => {
   if (b) openEvent(b.dataset.open);
 });
 
+/* ================= THỐNG KÊ TÌNH NGUYỆN (Admin) ================= */
+let statsCache = [];
+// Cộng dồn mọi đăng kí qua web trong mọi mục theo từng sinh viên (uid).
+// "Số buổi" = tổng số ô đã đăng kí; "Số mục" = số mục khác nhau đã tham gia.
+function computeStats(events, usersMap) {
+  const per = {};
+  for (const [evId, ev] of Object.entries(events)) {
+    const grid = ev?.grid;
+    if (!grid) continue;
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      if (isCovered(grid, r, c)) continue;
+      const cell = grid.cells[keyOf(r, c)];
+      if (cell?.t !== "slot") continue;
+      const f = ev[fieldKeyFor(cell, r, c)];
+      for (const [uid, reg] of Object.entries(f?.regs || {})) {
+        const u = per[uid] || (per[uid] = { uid, name: "", email: "", cls: "", sid: "", evSet: new Set(), buoi: 0 });
+        u.buoi += 1;
+        u.evSet.add(evId);
+        if (reg.name) u.name = reg.name;
+        if (reg.email) u.email = reg.email;
+      }
+    }
+  }
+  const rows = Object.values(per).map(u => {
+    const p = usersMap[u.uid];
+    return {
+      uid: u.uid,
+      name: (p?.name || u.name || "(chưa có tên)"),
+      cls: p?.cls || "",
+      sid: p?.sid || "",
+      email: p?.email || u.email || "",
+      soMuc: u.evSet.size,
+      buoi: u.buoi
+    };
+  });
+  rows.sort((a, b) => b.buoi - a.buoi || b.soMuc - a.soMuc || a.name.localeCompare(b.name, "vi"));
+  return rows;
+}
+async function renderStats() {
+  if (!isAdmin()) return;
+  $("statsSummary").textContent = "Đang tải thống kê…";
+  $("statsBody").innerHTML = "";
+  let usersMap = {};
+  try {
+    const snap = await getDocs(usersCol);
+    snap.forEach(d => { usersMap[d.id] = d.data(); });
+  } catch (e) { console.error(e); toast("Chưa đọc được hồ sơ sinh viên (kiểm tra Rules v6 đã publish chưa).", "warn"); }
+  statsCache = computeStats(eventsMap, usersMap);
+  const tongBuoi = statsCache.reduce((a, u) => a + u.buoi, 0);
+  $("statsSummary").textContent = statsCache.length
+    ? `Có ${statsCache.length} sinh viên đã đăng kí qua web — tổng ${tongBuoi} buổi tình nguyện.`
+    : "Chưa có sinh viên nào đăng kí qua web.";
+  $("statsBody").innerHTML = statsCache.map((u, i) => `
+    <tr class="border-t border-gray-100 ${i % 2 ? "bg-red-50/40" : ""}">
+      <td class="px-3 py-2">${i + 1}</td>
+      <td class="px-3 py-2 font-bold text-gray-800">${esc(u.name)}</td>
+      <td class="px-3 py-2">${esc(u.cls) || "—"}</td>
+      <td class="px-3 py-2">${esc(u.sid) || "—"}</td>
+      <td class="px-3 py-2 text-center">${u.soMuc}</td>
+      <td class="px-3 py-2 text-center font-bold text-red-700">${u.buoi}</td>
+    </tr>`).join("");
+}
+$("btnStats").addEventListener("click", () => { showView("stats"); renderStats(); });
+$("btnBackStats").addEventListener("click", () => { showView("home"); renderHome(); });
+$("btnExportStats").addEventListener("click", () => {
+  if (!statsCache.length) return toast("Chưa có dữ liệu để xuất.", "warn");
+  const aoa = [["STT", "Họ và tên", "Lớp", "Mã sinh viên", "Email", "Số mục tham gia", "Tổng số buổi"]];
+  statsCache.forEach((u, i) => aoa.push([i + 1, u.name, u.cls, u.sid, u.email, u.soMuc, u.buoi]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 5 }, { wch: 28 }, { wch: 16 }, { wch: 14 }, { wch: 28 }, { wch: 15 }, { wch: 13 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Thong ke tinh nguyen");
+  XLSX.writeFile(wb, "thong-ke-tinh-nguyen.xlsx");
+  toast("Đã xuất file thống kê.");
+});
+
 /* ================= ĐIỀU HƯỚNG VIEW ================= */
 function showView(name) {
   $("viewHome").classList.toggle("hidden", name !== "home");
   $("viewEvent").classList.toggle("hidden", name !== "event");
   $("viewEditor").classList.toggle("hidden", name !== "editor");
+  $("viewStats").classList.toggle("hidden", name !== "stats");
   window.scrollTo({ top: 0 });
 }
 function openEvent(id) {
@@ -765,7 +952,7 @@ function renderEvent() {
           html += `<div class="slot-line ${mine ? "slot-mine" : ""}"><span class="slot-name">${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">×</button>` : ""}</div>`;
         });
         if (!html && canReg) html = `<div class="reg-hint">+ Đăng ký</div>`;
-        td.innerHTML = html;
+        td.innerHTML = `<div class="slot-box">${html}</div>`;
       } else {
         td.textContent = fmtVal(cellDisplayValue(grid, (cl, rr, cc) => data[fieldKeyFor(cl, rr, cc)], r, c));
         if (cell.head) td.className = "cell-head";
@@ -832,11 +1019,15 @@ function openRegModal(key) {
   const data = currentData();
   if (!currentUser || !data) return;
   if (data.locked) return toast("Mục này đang bị khóa đăng kí.", "err");
+  if (!isAdmin() && !profileComplete()) {
+    toast("Hãy điền thông tin sinh viên (Họ và tên, Lớp, Mã sinh viên) trước khi đăng kí.", "warn");
+    openProfileModal();
+    return;
+  }
   pendingRegKey = key;
   $("regCellInfo").textContent = describeCell(data, key);
-  $("inputName").value = currentUser.displayName || "";
+  $("inputName").value = profileComplete() ? myProfile.name : (currentUser.displayName || "");
   $("modalReg").classList.remove("hidden");
-  setTimeout(() => $("inputName").focus(), 50);
 }
 function closeRegModal() { $("modalReg").classList.add("hidden"); pendingRegKey = null; }
 $("btnCancelReg").addEventListener("click", closeRegModal);
