@@ -395,6 +395,23 @@ const db   = getFirestore(app);
 const eventsCol = collection(db, "events");
 const usersCol = collection(db, "users");
 
+
+let currentUser = null;
+let eventsMap = {};          // id -> data của document events/{id}
+let currentEventId = null;   // mục đang xem
+let unsubEvent = null;       // unsubscribe listener của mục đang xem
+let isBusy = false;
+let pendingRegKey = null;    // key ô đang chờ xác nhận đăng kí, dạng "r{row}_c{col}"
+
+// Trạng thái trình dựng bảng
+let ed = null;               // { eventId, grid } — grid là bản nháp đang sửa
+let edSel = { r: 0, c: 0 };  // ô đang chọn trong editor
+
+const $ = (id) => document.getElementById(id);
+const isAdmin = () => !!currentUser && ADMIN_EMAILS.includes((currentUser.email || "").toLowerCase());
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const keyOf = (r, c) => `r${r}_c${c}`;
+const parseKey = (k) => { const m = /^r(\d+)_c(\d+)$/.exec(k); return m ? { r: +m[1], c: +m[2] } : null; };
 /* ================= HỒ SƠ SINH VIÊN (users/{uid}) ================= */
 let myProfile = null;   // null = chưa tải; {} = chưa điền
 function profileComplete(p = myProfile) {
@@ -438,22 +455,6 @@ $("btnSaveProfile").addEventListener("click", async () => {
   finally { isBusy = false; $("btnSaveProfile").disabled = false; $("btnSaveProfile").textContent = "Lưu thông tin"; }
 });
 
-let currentUser = null;
-let eventsMap = {};          // id -> data của document events/{id}
-let currentEventId = null;   // mục đang xem
-let unsubEvent = null;       // unsubscribe listener của mục đang xem
-let isBusy = false;
-let pendingRegKey = null;    // key ô đang chờ xác nhận đăng kí, dạng "r{row}_c{col}"
-
-// Trạng thái trình dựng bảng
-let ed = null;               // { eventId, grid } — grid là bản nháp đang sửa
-let edSel = { r: 0, c: 0 };  // ô đang chọn trong editor
-
-const $ = (id) => document.getElementById(id);
-const isAdmin = () => !!currentUser && ADMIN_EMAILS.includes((currentUser.email || "").toLowerCase());
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const keyOf = (r, c) => `r${r}_c${c}`;
-const parseKey = (k) => { const m = /^r(\d+)_c(\d+)$/.exec(k); return m ? { r: +m[1], c: +m[2] } : null; };
 
 function toast(msg, type = "ok") {
   const el = document.createElement("div");
