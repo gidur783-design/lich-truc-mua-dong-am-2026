@@ -48,6 +48,8 @@
   .ev-card { aspect-ratio: 1 / 1; overflow: hidden; }
   .ev-card h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .ev-card .ev-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .slot-name { cursor: pointer; }
+  .slot-name:hover { text-decoration: underline; }
   .btn-del { flex: none; width: 18px; height: 18px; line-height: 1; font-size: 12px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .15s; }
   td:hover .btn-del, .btn-del:focus-visible { opacity: 1; }
   .btn-del:hover { background: #991b1b; }
@@ -342,6 +344,18 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 </div>
 
 <!-- ============ MODAL ĐĂNG KÍ Ô ============ -->
+<!-- ============ MODAL THÔNG TIN SINH VIÊN (bấm vào tên trong bảng) ============ -->
+<div id="modalPerson" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5">
+    <h2 class="text-lg font-bold text-red-700">Thông tin sinh viên</h2>
+    <dl class="mt-3 space-y-2 text-sm">
+      <div class="flex gap-2"><dt class="w-20 flex-none font-bold text-gray-500">Họ và tên</dt><dd id="personName" class="font-bold text-gray-800"></dd></div>
+      <div class="flex gap-2"><dt class="w-20 flex-none font-bold text-gray-500">Lớp</dt><dd id="personClass" class="text-gray-800"></dd></div>
+    </dl>
+    <button id="btnClosePerson" class="mt-5 w-full bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Đóng</button>
+  </div>
+</div>
+
 <div id="modalProfile" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
   <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
     <h2 class="text-lg font-bold text-red-700">👤 Thông tin sinh viên</h2>
@@ -718,6 +732,8 @@ $("btnGoogleLogin").addEventListener("click", async () => {
   }
 });
 $("btnLogout").addEventListener("click", () => signOut(auth));
+$("btnClosePerson").addEventListener("click", () => $("modalPerson").classList.add("hidden"));
+$("modalPerson").addEventListener("click", (e) => { if (e.target === $("modalPerson")) $("modalPerson").classList.add("hidden"); });
 
 /* --- Đăng nhập Admin bằng tên tài khoản + mật khẩu (Firebase Email/Password) --- */
 $("btnCancelAdmin").addEventListener("click", () => $("modalAdmin").classList.add("hidden"));
@@ -959,12 +975,12 @@ function renderEvent() {
         if (canReg) { td.classList.add("slot-clickable"); td.dataset.reg = key; td.title = "Bấm để đăng ký ô này"; }
         let html = "";
         if (f.preset) {
-          html += `<div class="slot-line"><span class="slot-name">${esc(f.preset)}</span>${isAdmin() ? `<button class="btn-del" title="Xóa tên có sẵn này" data-preset="${key}">×</button>` : ""}</div>`;
+          html += `<div class="slot-line"><span class="slot-name" data-pname="${esc(f.preset)}" data-pcls="">${esc(f.preset)}</span>${isAdmin() ? `<button class="btn-del" title="Xóa tên có sẵn này" data-preset="${key}">×</button>` : ""}</div>`;
         }
         entries.forEach(([uid, reg]) => {
           const mine = !!currentUser && uid === currentUser.uid;
           const canDel = (mine && !locked) || isAdmin();
-          html += `<div class="slot-line ${mine ? "slot-mine" : ""}"><span class="slot-name">${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">×</button>` : ""}</div>`;
+          html += `<div class="slot-line ${mine ? "slot-mine" : ""}"><span class="slot-name" data-pname="${esc(reg.name)}" data-pcls="${esc(reg.cls || "")}">${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">×</button>` : ""}</div>`;
         });
         if (!html && canReg) html = `<div class="reg-hint">+ Đăng ký</div>`;
         td.innerHTML = `<div class="slot-box">${html}</div>`;
@@ -982,6 +998,13 @@ function renderEvent() {
 }
 
 $("eventTable").addEventListener("click", (e) => {
+  const person = e.target.closest(".slot-name");
+  if (person) {
+    $("personName").textContent = person.dataset.pname || "";
+    $("personClass").textContent = person.dataset.pcls || "Chưa có thông tin";
+    $("modalPerson").classList.remove("hidden");
+    return;
+  }
   const del = e.target.closest("[data-del]");
   if (del) { handleDeleteReg(del.dataset.del, del.dataset.uid); return; }
   const pre = e.target.closest("[data-preset]");
@@ -1066,7 +1089,7 @@ $("btnConfirmReg").addEventListener("click", async () => {
       const regs = { ...(f.regs || {}) };
       if (regs[currentUser.uid]) throw new Error("ALREADY");
       if (slotCount(f) >= (f.cap || 0)) throw new Error("FULL");
-      regs[currentUser.uid] = { name, email: currentUser.email, time: Timestamp.now() };
+      regs[currentUser.uid] = { name, email: currentUser.email, time: Timestamp.now(), cls: myProfile?.cls || "" };
       const nf = { cap: f.cap, regs };
       if ("preset" in f) nf.preset = f.preset;
       tx.update(ref, { [key]: nf, lastKey: key });
