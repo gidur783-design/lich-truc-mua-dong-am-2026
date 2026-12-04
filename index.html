@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Web Đăng Kí Tình Nguyện — Khoa Sinh Học, ĐH Sư Phạm Hà Nội 2</title>
+<title>Đăng Kí Tình Nguyện — Khoa Sinh Học, ĐH Sư Phạm Hà Nội 2</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
@@ -48,6 +48,7 @@
   .ev-card { aspect-ratio: 1 / 1; overflow: hidden; }
   .ev-card h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .ev-card .ev-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #bgLayer { position: fixed; inset: 0; z-index: -1; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 0; transition: opacity .5s; pointer-events: none; }
   .slot-name { cursor: pointer; }
   .slot-name:hover { text-decoration: underline; }
   .btn-del { flex: none; width: 18px; height: 18px; line-height: 1; font-size: 12px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .15s; }
@@ -97,6 +98,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 </style>
 </head>
 <body class="text-gray-800">
+<div id="bgLayer" aria-hidden="true"></div>
 
 <!-- Banner cảnh báo Zalo / Messenger -->
 <div id="inAppWarning" class="hidden sticky top-0 z-50 bg-yellow-300 text-yellow-950 px-4 py-3 text-sm font-bold shadow">
@@ -117,7 +119,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 </div>
 <header class="bg-red-700 text-white shadow">
   <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-2">
-    <span class="font-bold tracking-wide text-sm md:text-base mr-auto">WEB ĐĂNG KÍ TÌNH NGUYỆN</span>
+    <span class="font-bold tracking-wide text-sm md:text-base mr-auto">ĐĂNG KÍ TÌNH NGUYỆN</span>
     <span id="userBadge" class="text-xs px-3 py-1.5 rounded-full bg-red-800 text-red-50 hidden"></span>
     <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-5 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập</button>
     <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
@@ -135,6 +137,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
         <button id="btnImportHome" class="hidden bg-green-600 hover:bg-green-500 text-white font-bold text-sm px-4 py-2 rounded-lg">📥 Nhập từ Excel (Admin)</button>
         <button id="btnNewEvent" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg">+ Tạo mục mới (Admin)</button>
         <button id="btnStats" class="hidden bg-gray-900 hover:bg-black text-white font-bold text-sm px-4 py-2 rounded-lg">📊 Thống kê (Admin)</button>
+        <button id="btnBg" class="hidden bg-purple-700 hover:bg-purple-600 text-white font-bold text-sm px-4 py-2 rounded-lg">🖼️ Ảnh nền (Admin)</button>
       </div>
     </div>
     <p id="homeHint" class="text-sm text-gray-600 mb-3">Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí.</p>
@@ -344,6 +347,22 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 </div>
 
 <!-- ============ MODAL ĐĂNG KÍ Ô ============ -->
+<!-- ============ MODAL ẢNH NỀN (Admin) ============ -->
+<div id="modalBg" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
+    <h2 class="text-lg font-bold text-red-700">Ảnh nền trang web</h2>
+    <p class="text-sm text-gray-600 mt-1">Ảnh sẽ hiện mờ phía sau toàn bộ trang, ai vào web cũng thấy. Ảnh được tự nén nhỏ trước khi lưu.</p>
+    <img id="bgPreview" alt="Xem trước ảnh nền" class="hidden mt-3 w-full h-44 object-cover rounded-lg border border-gray-300" />
+    <label class="block text-sm font-bold mt-4 mb-1" for="inputBgFile">Chọn ảnh từ máy</label>
+    <input id="inputBgFile" type="file" accept="image/*" class="w-full text-sm border-2 border-gray-300 rounded-lg px-3 py-2.5" />
+    <div class="flex gap-2 mt-5">
+      <button id="btnCancelBg" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
+      <button id="btnRemoveBg" class="flex-1 bg-white border-2 border-red-300 text-red-700 hover:bg-red-50 font-bold py-2.5 rounded-lg">Xóa ảnh nền</button>
+      <button id="btnSaveBg" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Lưu ảnh nền</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MODAL THÔNG TIN SINH VIÊN (bấm vào tên trong bảng) ============ -->
 <div id="modalPerson" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
   <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5">
@@ -769,6 +788,7 @@ onAuthStateChanged(auth, async (user) => {
   $("btnNewEvent").classList.toggle("hidden", !isAdmin());
   $("btnImportHome").classList.toggle("hidden", !isAdmin());
   $("btnStats").classList.toggle("hidden", !isAdmin());
+  $("btnBg").classList.toggle("hidden", !isAdmin());
   $("homeHint").textContent = !user
     ? "Bạn đang xem ở chế độ khách. Bấm nút Đăng nhập để đăng kí."
     : isAdmin() ? "Bạn là Admin — tạo mục mới hoặc bấm “Sửa bảng” trong từng mục để dựng bảng." : "Bấm vào 1 mục đang mở để đăng kí.";
@@ -785,6 +805,84 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 /* ================= TRANG CHỦ: DANH SÁCH MỤC ================= */
+/* ================= ẢNH NỀN TRANG (Admin tải lên, lưu ở config/site) ================= */
+let currentBg = "";
+let pendingBg = null;
+function applyBg() {
+  const layer = $("bgLayer");
+  if (currentBg) { layer.style.backgroundImage = `url("${currentBg}")`; layer.style.opacity = "0.35"; }
+  else { layer.style.backgroundImage = "none"; layer.style.opacity = "0"; }
+}
+onSnapshot(doc(db, "config", "site"), (snap) => {
+  currentBg = (snap.exists() && snap.data().bg) ? snap.data().bg : "";
+  applyBg();
+}, (err) => console.error(err));
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const attempt = (maxDim, q) => {
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        return cv.toDataURL("image/jpeg", q);
+      };
+      let out = attempt(1600, 0.82);
+      if (out.length > 900000) out = attempt(1280, 0.7);
+      if (out.length > 900000) out = attempt(1024, 0.6);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("IMG")); };
+    img.src = url;
+  });
+}
+$("btnBg").addEventListener("click", () => {
+  pendingBg = null;
+  $("inputBgFile").value = "";
+  const pv = $("bgPreview");
+  if (currentBg) { pv.src = currentBg; pv.classList.remove("hidden"); } else pv.classList.add("hidden");
+  $("modalBg").classList.remove("hidden");
+});
+$("btnCancelBg").addEventListener("click", () => $("modalBg").classList.add("hidden"));
+$("modalBg").addEventListener("click", (e) => { if (e.target === $("modalBg")) $("modalBg").classList.add("hidden"); });
+$("inputBgFile").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    pendingBg = await compressImageFile(file);
+    const pv = $("bgPreview");
+    pv.src = pendingBg; pv.classList.remove("hidden");
+  } catch { toast("Không đọc được file ảnh này.", "err"); }
+});
+$("btnSaveBg").addEventListener("click", async () => {
+  if (isBusy) return;
+  if (!pendingBg) return toast("Hãy chọn một ảnh trước đã.", "warn");
+  isBusy = true; $("btnSaveBg").disabled = true; $("btnSaveBg").textContent = "Đang lưu…";
+  try {
+    await setDoc(doc(db, "config", "site"), { bg: pendingBg, updatedAt: Timestamp.now() });
+    $("modalBg").classList.add("hidden");
+    toast("Đã đặt ảnh nền mới!");
+  } catch (err) { console.error(err); toast("Lưu ảnh nền thất bại. Thử lại sau.", "err"); }
+  finally { isBusy = false; $("btnSaveBg").disabled = false; $("btnSaveBg").textContent = "Lưu ảnh nền"; }
+});
+$("btnRemoveBg").addEventListener("click", async () => {
+  if (isBusy) return;
+  if (!currentBg && !pendingBg) return toast("Trang đang không có ảnh nền.", "warn");
+  if (!confirm("Xóa ảnh nền của trang web?")) return;
+  isBusy = true;
+  try {
+    await setDoc(doc(db, "config", "site"), { bg: "", updatedAt: Timestamp.now() });
+    pendingBg = null;
+    $("modalBg").classList.add("hidden");
+    toast("Đã xóa ảnh nền.");
+  } catch (err) { console.error(err); toast("Xóa ảnh nền thất bại. Thử lại sau.", "err"); }
+  finally { isBusy = false; }
+});
+
 onSnapshot(query(eventsCol, orderBy("createdAt", "desc")), (snap) => {
   eventsMap = {};
   snap.forEach(d => { eventsMap[d.id] = d.data(); });
