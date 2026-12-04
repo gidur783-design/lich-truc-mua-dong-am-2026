@@ -44,6 +44,10 @@
     td.cell-slot .btn-del { opacity: 1; width: 16px; height: 16px; font-size: 11px; }
     #eventTable td.cell-head { font-size: 11px; padding: 4px 2px; }
   }
+  /* ===== v12: the muc dang ki hinh VUONG ===== */
+  .ev-card { aspect-ratio: 1 / 1; overflow: hidden; }
+  .ev-card h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ev-card .ev-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .btn-del { flex: none; width: 18px; height: 18px; line-height: 1; font-size: 12px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 99px; cursor: pointer; opacity: 0; transition: opacity .15s; }
   td:hover .btn-del, .btn-del:focus-visible { opacity: 1; }
   .btn-del:hover { background: #991b1b; }
@@ -109,8 +113,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     <p class="text-center text-red-100 text-sm mt-2">Chọn mục tình nguyện đang mở, đăng kí ô còn trống — dữ liệu đồng bộ thời gian thực, mỗi ô chỉ giữ được cho người đăng kí trước.</p>
     <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
       <span id="userBadge" class="text-xs px-3 py-1.5 rounded-full bg-red-800 text-red-50 hidden"></span>
-      <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập bằng Google</button>
-      <button id="btnAdminLogin" class="bg-red-950 text-white font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-black">🔑 Đăng nhập Admin</button>
+      <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-5 py-2 rounded-lg shadow hover:bg-red-50">Đăng nhập</button>
       <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
       <button id="btnProfile" class="hidden bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50">👤 Thông tin của tôi</button>
     </div>
@@ -130,7 +133,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       </div>
     </div>
     <p id="homeHint" class="text-sm text-gray-600 mb-3">Bạn đang xem ở chế độ khách. Đăng nhập Google để đăng kí.</p>
-    <div id="eventList" class="grid gap-3 md:grid-cols-2">
+    <div id="eventList" class="grid grid-cols-2 gap-3 lg:grid-cols-3">
       <p class="text-gray-500 text-sm">Đang tải danh sách mục…</p>
     </div>
   </section>
@@ -313,8 +316,8 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
 <!-- ============ MODAL ĐĂNG NHẬP ADMIN (tài khoản + mật khẩu) ============ -->
 <div id="modalAdmin" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
   <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5">
-    <h2 class="text-lg font-bold text-red-700">Đăng nhập Admin</h2>
-    <p class="text-sm text-gray-600 mt-1">Cổng vào nhanh dành cho quản trị viên Khoa Sinh Học.</p>
+    <h2 class="text-lg font-bold text-red-700">Đăng nhập</h2>
+    <p class="text-sm text-gray-600 mt-1">Quản trị viên đăng nhập bằng tài khoản Admin. Sinh viên bấm nút Google ở dưới.</p>
     <label class="block text-sm font-bold mt-4 mb-1" for="inputAdminUser">Tên tài khoản</label>
     <input id="inputAdminUser" type="text" autocomplete="username" value="khoasinhhoc" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
     <label class="block text-sm font-bold mt-4 mb-1" for="inputAdminPass">Mật khẩu</label>
@@ -323,6 +326,15 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <button id="btnCancelAdmin" class="flex-1 bg-gray-200 hover:bg-gray-300 font-bold py-2.5 rounded-lg">Hủy bỏ</button>
       <button id="btnDoAdminLogin" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Đăng nhập</button>
     </div>
+    <div class="flex items-center gap-3 my-4">
+      <span class="flex-1 border-t border-gray-200"></span>
+      <span class="text-xs font-bold text-gray-400">HOẶC</span>
+      <span class="flex-1 border-t border-gray-200"></span>
+    </div>
+    <button id="btnGoogleLogin" class="w-full flex items-center justify-center gap-3 bg-white border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-bold py-2.5 rounded-lg">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="w-5 h-5" />
+      Đăng nhập bằng Google
+    </button>
   </div>
 </div>
 
@@ -688,10 +700,11 @@ function templateGrid() {
 
 /* ================= ĐĂNG NHẬP ================= */
 getRedirectResult(auth).catch(() => {});
-$("btnLogin").addEventListener("click", async () => {
+$("btnLogin").addEventListener("click", () => { $("modalAdmin").classList.remove("hidden"); setTimeout(() => $("inputAdminPass").focus(), 50); });
+$("btnGoogleLogin").addEventListener("click", async () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  try { await signInWithPopup(auth, provider); }
+  try { await signInWithPopup(auth, provider); $("modalAdmin").classList.add("hidden"); }
   catch (err) {
     if (["auth/popup-blocked", "auth/cancelled-popup-request", "auth/operation-not-supported-in-this-environment"].includes(err.code)) {
       toast("Popup bị chặn — đang chuyển hướng để đăng nhập…", "warn");
@@ -704,7 +717,6 @@ $("btnLogin").addEventListener("click", async () => {
 $("btnLogout").addEventListener("click", () => signOut(auth));
 
 /* --- Đăng nhập Admin bằng tên tài khoản + mật khẩu (Firebase Email/Password) --- */
-$("btnAdminLogin").addEventListener("click", () => { $("modalAdmin").classList.remove("hidden"); setTimeout(() => $("inputAdminPass").focus(), 50); });
 $("btnCancelAdmin").addEventListener("click", () => $("modalAdmin").classList.add("hidden"));
 $("modalAdmin").addEventListener("click", (e) => { if (e.target === $("modalAdmin")) $("modalAdmin").classList.add("hidden"); });
 $("inputAdminPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnDoAdminLogin").click(); });
@@ -731,7 +743,6 @@ onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   myProfile = null;
   $("btnLogin").classList.toggle("hidden", !!user);
-  $("btnAdminLogin").classList.toggle("hidden", !!user);
   $("btnLogout").classList.toggle("hidden", !user);
   $("btnProfile").classList.toggle("hidden", !user);
   $("userBadge").classList.toggle("hidden", !user);
@@ -766,7 +777,7 @@ function renderHome() {
   const box = $("eventList");
   const ids = Object.keys(eventsMap);
   if (!ids.length) {
-    box.innerHTML = `<p class="text-gray-500 text-sm md:col-span-2">Chưa có mục đăng kí nào.${isAdmin() ? " Bấm “+ Tạo mục mới (Admin)” để tạo mục đầu tiên." : ""}</p>`;
+    box.innerHTML = `<p class="text-gray-500 text-sm col-span-2 lg:col-span-3">Chưa có mục đăng kí nào.${isAdmin() ? " Bấm “+ Tạo mục mới (Admin)” để tạo mục đầu tiên." : ""}</p>`;
     return;
   }
   box.innerHTML = "";
@@ -775,14 +786,14 @@ function renderHome() {
     const { cap, filled } = slotStats(ev);
     const locked = ev.locked === true;
     const card = document.createElement("div");
-    card.className = "bg-white border border-red-200 rounded-xl shadow p-4 flex flex-col gap-2";
+    card.className = "ev-card bg-white border border-red-200 rounded-2xl shadow p-3 md:p-4 flex flex-col gap-1.5";
     card.innerHTML = `
       <div class="flex items-start justify-between gap-2">
-        <h3 class="font-bold text-red-800 leading-snug">${esc(ev.title || "(Chưa đặt tên)")}</h3>
+        <h3 class="font-bold text-red-800 leading-snug text-[15px]">${esc(ev.title || "(Chưa đặt tên)")}</h3>
         <span class="flex-none text-xs font-bold px-2.5 py-1 rounded-full ${locked ? "bg-red-100 text-red-700" : "bg-green-100 text-green-800"}">${locked ? "🔒 Đã khóa" : "🟢 Đang mở"}</span>
       </div>
-      ${ev.note ? `<p class="text-sm text-gray-600 whitespace-pre-line">${esc(ev.note)}</p>` : ""}
-      <p class="text-xs text-gray-500">Đã đăng kí: <b>${filled}</b> / ${cap} chỗ</p>
+      ${ev.note ? `<p class="ev-note text-[13px] text-gray-600">${esc(ev.note)}</p>` : ""}
+      <p class="text-sm font-bold text-gray-700">Đã đăng kí: ${filled} / ${cap} chỗ</p>
       <button class="mt-auto bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg" data-open="${id}">${locked ? "Xem bảng" : "Vào đăng kí →"}</button>`;
     box.appendChild(card);
   }
