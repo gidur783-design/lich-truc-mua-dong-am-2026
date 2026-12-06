@@ -540,6 +540,9 @@ let eventsMap = {};          // id -> data của document events/{id}
 let eventsLoaded = false;   // true sau lần onSnapshot đầu tiên — tránh hiện "Chưa có mục…" khi dữ liệu chưa về
 let currentEventId = null;   // mục đang xem
 let unsubEvent = null;       // unsubscribe listener của mục đang xem
+let unsubConfig = null;      // unsubscribe listener config/site
+let unsubEvents = null;      // unsubscribe listener danh sách mục
+let realtimeOn = false;      // v25: các listener Firestore đang bật hay đang tạm dừng (khi tab/app bị ẩn)
 let isBusy = false;
 let pendingRegKey = null;    // key ô đang chờ xác nhận đăng kí, dạng "r{row}_c{col}"
 
@@ -910,11 +913,14 @@ function applyBg() {
   if (currentBg) { layer.style.backgroundImage = `url("${currentBg}")`; layer.style.opacity = "0.6"; }
   else { layer.style.backgroundImage = "none"; layer.style.opacity = "0"; }
 }
-onSnapshot(doc(db, "config", "site"), (snap) => {
-  currentBg = (snap.exists() && snap.data().bg) ? snap.data().bg : "";
-  proofUrl = (snap.exists() && typeof snap.data().proofUrl === "string") ? snap.data().proofUrl : "";
-  applyBg();
-}, (err) => console.error(err));
+function subscribeConfig() {
+  if (unsubConfig) return;
+  unsubConfig = onSnapshot(doc(db, "config", "site"), (snap) => {
+    currentBg = (snap.exists() && snap.data().bg) ? snap.data().bg : "";
+    proofUrl = (snap.exists() && typeof snap.data().proofUrl === "string") ? snap.data().proofUrl : "";
+    applyBg();
+  }, (err) => console.error(err));
+}
 function compressImageFile(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -1023,13 +1029,40 @@ $("btnRemoveProof").addEventListener("click", async () => {
   finally { isBusy = false; }
 });
 
-onSnapshot(query(eventsCol, orderBy("createdAt", "desc")), (snap) => {
-  eventsLoaded = true;
-  eventsMap = {};
-  snap.forEach(d => { eventsMap[d.id] = d.data(); });
-  renderHome();
-  if (currentEventId && eventsMap[currentEventId] && !$("viewEvent").classList.contains("hidden")) renderEvent();
-}, (err) => { console.error(err); eventsLoaded = true; renderHome(); toast("Không tải được danh sách mục. Kiểm tra mạng và thử lại.", "err"); });
+function subscribeEvents() {
+  if (unsubEvents) return;
+  unsubEvents = onSnapshot(query(eventsCol, orderBy("createdAt", "desc")), (snap) => {
+    eventsLoaded = true;
+    eventsMap = {};
+    snap.forEach(d => { eventsMap[d.id] = d.data(); });
+    renderHome();
+    if (currentEventId && eventsMap[currentEventId] && !$("viewEvent").classList.contains("hidden")) renderEvent();
+  }, (err) => { console.error(err); eventsLoaded = true; renderHome(); toast("Không tải được danh sách mục. Kiểm tra mạng và thử lại.", "err"); });
+}
+
+/* ===== v25: TẠM DỪNG CẬP NHẬT THỜI GIAN THỰC KHI RỜI TAB/APP =====
+   Tab/app bị ẩn (chuyển tab, chuyển app, khóa màn hình) -> hủy mọi listener
+   Firestore nên ngừng tốn lượt đọc; quay lại trang -> đăng kí lại listener,
+   Firestore trả ngay dữ liệu mới nhất nên số liệu cập nhật tức thì. */
+function startRealtime() {
+  if (realtimeOn) return;
+  realtimeOn = true;
+  subscribeConfig();
+  subscribeEvents();
+  subscribeCurrentEvent();
+}
+function stopRealtime() {
+  if (!realtimeOn) return;
+  realtimeOn = false;
+  if (unsubConfig) { unsubConfig(); unsubConfig = null; }
+  if (unsubEvents) { unsubEvents(); unsubEvents = null; }
+  if (unsubEvent) { unsubEvent(); unsubEvent = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") stopRealtime();
+  else startRealtime();
+});
+if (document.visibilityState !== "hidden") startRealtime();
 
 function renderHome() {
   const box = $("eventList");
@@ -1179,16 +1212,21 @@ function showView(name) {
   $("viewStats").classList.toggle("hidden", name !== "stats");
   window.scrollTo({ top: 0 });
 }
-function openEvent(id) {
-  currentEventId = id;
-  if (unsubEvent) unsubEvent();
+function subscribeCurrentEvent() {
+  if (unsubEvent || !currentEventId || !realtimeOn) return;
+  const id = currentEventId;
   unsubEvent = onSnapshot(doc(db, "events", id), (snap) => {
     if (snap.exists()) { eventsMap[id] = snap.data(); if (currentEventId === id) renderEvent(); }
   }, (err) => console.error(err));
+}
+function openEvent(id) {
+  currentEventId = id;
+  if (unsubEvent) { unsubEvent(); unsubEvent = null; }
+  subscribeCurrentEvent();
   showView("event");
   renderEvent();
 }
-$("btnBack").addEventListener("click", () => { currentEventId = null; if (unsubEvent) unsubEvent(); showView("home"); renderHome(); });
+$("btnBack").addEventListener("click", () => { currentEventId = null; if (unsubEvent) { unsubEvent(); unsubEvent = null; } showView("home"); renderHome(); });
 
 /* ================= VIEW MỤC: RENDER BẢNG ================= */
 function currentData() { return currentEventId ? eventsMap[currentEventId] : null; }
@@ -1486,7 +1524,7 @@ $("btnDeleteEvent").addEventListener("click", async () => {
   try {
     await deleteDoc(doc(db, "events", currentEventId));
     delete eventsMap[currentEventId];
-    currentEventId = null; if (unsubEvent) unsubEvent();
+    currentEventId = null; if (unsubEvent) { unsubEvent(); unsubEvent = null; }
     showView("home"); renderHome();
     toast("Đã xóa mục.");
   } catch (e) { console.error(e); toast("Xóa mục thất bại.", "err"); }
