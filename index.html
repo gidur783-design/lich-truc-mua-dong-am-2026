@@ -31,7 +31,10 @@
   td.slot-clickable:hover { background: #fef2f2; }
   .slot-line { display: flex; align-items: center; gap: 6px; min-height: 20px; }
   .slot-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .slot-mine .slot-name { color: #15803d; font-weight: 700; }
+  /* v27: đăng kí của chính mình hiện MÀU XANH rõ để dễ nhận ra ca của mình */
+  .slot-mine { background: #bbf7d0; border-radius: 6px; padding: 1px 6px; margin: 1px 0; }
+  .slot-mine .slot-name { color: #14532d; font-weight: 800; }
+  td.slot-mine-cell { background: #f0fdf4 !important; box-shadow: inset 0 0 0 2px #22c55e; }
   .reg-hint { opacity: 0; color: #dc2626; font-weight: 700; font-size: 12px; text-align: center; transition: opacity .15s; }
   td.slot-clickable:hover .reg-hint { opacity: 1; }
   /* ===== v11: điện thoại — ô đăng kí thành Ô VUÔNG, bảng vừa màn hình ===== */
@@ -146,6 +149,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     <span class="font-bold tracking-wide text-sm md:text-base mr-auto border-b-2 border-white pb-0.5">ĐĂNG KÍ TÌNH NGUYỆN</span>
     <button id="btnContact" class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50 flex items-center gap-2"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z"/></svg>Liên hệ</button>
     <button id="btnProof" class="bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50 flex items-center gap-2"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.828 10.172a4 4 0 0 0-5.656 0l-4 4a4 4 0 1 0 5.656 5.656l1.102-1.101m-.758-4.899a4 4 0 0 0 5.656 0l4-4a4 4 0 0 0-5.656-5.656l-1.1 1.1"/></svg>Minh chứng</button>
+    <button id="btnMailbox" class="relative bg-white text-red-700 font-bold text-sm px-4 py-2 rounded-lg shadow hover:bg-red-50 flex items-center gap-2">📬 Thông báo<span id="mailboxBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-yellow-400 text-red-900 text-[11px] font-extrabold items-center justify-center shadow">0</span></button>
     <span id="userBadge" class="text-xs px-3 py-1.5 rounded-full bg-red-800 text-red-50 hidden"></span>
     <button id="btnLogin"  class="bg-white text-red-700 font-bold text-sm px-5 py-2 rounded-lg shadow hover:bg-red-50 flex items-center gap-2"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M3 12h11M10 6l6 6-6 6" transform="translate(-1 0)"/></svg>Đăng nhập</button>
     <button id="btnLogout" class="hidden bg-red-900 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-red-950">Đăng xuất</button>
@@ -164,7 +168,7 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       <div class="flex gap-2">
         <button id="btnImportHome" class="hidden bg-green-600 hover:bg-green-500 text-white font-bold text-sm px-4 py-2 rounded-lg">📥 Nhập từ Excel (Admin)</button>
         <button id="btnNewEvent" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-4 py-2 rounded-lg">+ Tạo mục mới (Admin)</button>
-        <button id="btnStats" class="hidden bg-gray-900 hover:bg-black text-white font-bold text-sm px-4 py-2 rounded-lg">📊 Thống kê</button>
+        <button id="btnStats" class="bg-gray-900 hover:bg-black text-white font-bold text-sm px-4 py-2 rounded-lg">📊 Thống kê</button>
         <button id="btnBg" class="hidden bg-purple-700 hover:bg-purple-600 text-white font-bold text-sm px-4 py-2 rounded-lg">🖼️ Ảnh nền (Admin)</button>
         <button id="btnProofLink" class="hidden bg-teal-700 hover:bg-teal-600 text-white font-bold text-sm px-4 py-2 rounded-lg">🔗 Link Minh chứng (Admin)</button>
       </div>
@@ -228,6 +232,25 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
       </table>
     </div>
     <p class="text-xs text-gray-500 mt-3">Xếp hạng theo tổng số buổi giảm dần. Chỉ tính đăng kí qua web (tên có sẵn nhập từ Excel không tính). Thông tin Lớp / Mã sinh viên lấy từ hồ sơ sinh viên tự điền sau khi đăng nhập.</p>
+  </section>
+
+  <!-- ============ VIEW: HỘM THƯ THÔNG BÁO (v27) ============ -->
+  <section id="viewMailbox" class="hidden">
+    <button id="btnBackMailbox" class="tool-btn mb-3">← Quay lại danh sách mục</button>
+    <h2 class="text-xl md:text-2xl font-bold text-red-800">📬 Hòm thư thông báo</h2>
+    <p class="text-sm text-gray-600 mt-1">Thông báo của Liên chi Đoàn - Liên chi Hội Sinh viên Khoa Sinh học. Bấm vào một thông báo để đọc.</p>
+    <!-- Admin: viết + đăng thông báo -->
+    <div id="mailboxAdminBox" class="hidden mt-4 bg-white border border-red-200 rounded-2xl shadow p-4">
+      <h3 class="font-bold text-red-700">✏️ Viết thông báo mới (Admin)</h3>
+      <label class="block text-sm font-bold mt-3 mb-1" for="inputAnnTitle">Tiêu đề</label>
+      <input id="inputAnnTitle" type="text" maxlength="200" placeholder="Ví dụ: Bổ sung đăng kí lịch trực tuần 14/12–18/12" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+      <label class="block text-sm font-bold mt-3 mb-1" for="inputAnnBody">Nội dung</label>
+      <textarea id="inputAnnBody" rows="4" maxlength="5000" placeholder="Nội dung thông báo gửi tới sinh viên…" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none"></textarea>
+      <button id="btnPostAnn" class="mt-3 bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2.5 rounded-lg">📣 Đăng thông báo</button>
+    </div>
+    <div id="mailboxList" class="mt-4 flex flex-col gap-3">
+      <p class="text-gray-500 text-sm">Đang tải thông báo…</p>
+    </div>
   </section>
 
   <!-- ============ VIEW: TRÌNH DỰNG BẢNG (Admin) — kiểu Sheets, đỏ trắng ============ -->
@@ -315,6 +338,16 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     </div>
   </section>
 </main>
+
+<!-- ============ MODAL ĐỌC THÔNG BÁO (v27) ============ -->
+<div id="modalAnnouncement" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
+  <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 max-h-[92vh] overflow-y-auto">
+    <h2 id="annTitle" class="text-lg font-bold text-red-700 leading-snug"></h2>
+    <p id="annMeta" class="text-xs text-gray-500 mt-1"></p>
+    <p id="annBody" class="text-sm text-gray-800 mt-4 whitespace-pre-line leading-relaxed"></p>
+    <button id="btnCloseAnnouncement" class="w-full mt-5 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-lg">Đóng</button>
+  </div>
+</div>
 
 <!-- ============ MODAL NHẬP EXCEL ============ -->
 <div id="modalImport" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
@@ -511,7 +544,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc,
-  updateDoc, deleteDoc, deleteField, Timestamp, query, orderBy
+  updateDoc, deleteDoc, deleteField, Timestamp, query, orderBy, addDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 /* ================= CẤU HÌNH ================= */
@@ -537,6 +570,10 @@ const auth = getAuth(app);
 const db   = getFirestore(app);
 const eventsCol = collection(db, "events");
 const usersCol = collection(db, "users");
+const announcementsCol = collection(db, "announcements");  // v27: hòm thư thông báo
+let announcements = [];          // [{ id, title, body, createdAt, createdBy, views:{uid:timestamp} }]
+let announcementsLoaded = false;
+let adminUsersMap = null;        // Admin: uid -> hồ sơ, để hiện tên người đã xem thông báo
 
 
 let currentUser = null;
@@ -842,7 +879,15 @@ function templateGrid() {
 
 /* ================= ĐĂNG NHẬP ================= */
 getRedirectResult(auth).catch(() => {});
-$("btnLogin").addEventListener("click", () => { $("modalAdmin").classList.remove("hidden"); setTimeout(() => $("inputAdminPass").focus(), 50); });
+function openLoginModal() { $("modalAdmin").classList.remove("hidden"); setTimeout(() => $("inputAdminPass").focus(), 50); }
+// v27: tính năng chỉ dành cho người đã đăng nhập — khách bấm vào thì bắt đăng nhập trước
+function requireLogin(msg) {
+  if (currentUser) return true;
+  toast(msg, "warn");
+  openLoginModal();
+  return false;
+}
+$("btnLogin").addEventListener("click", openLoginModal);
 $("btnGoogleLogin").addEventListener("click", async () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -896,7 +941,6 @@ onAuthStateChanged(auth, async (user) => {
   if (user) $("userBadge").textContent = `👤 ${user.displayName || ""} (${user.email})${isAdmin() ? " — ADMIN" : ""}`;
   $("btnNewEvent").classList.toggle("hidden", !isAdmin());
   $("btnImportHome").classList.toggle("hidden", !isAdmin());
-  $("btnStats").classList.toggle("hidden", !user);
   $("btnBg").classList.toggle("hidden", !isAdmin());
   $("btnProofLink").classList.toggle("hidden", !isAdmin());
   $("homeHint").textContent = !user
@@ -911,6 +955,14 @@ onAuthStateChanged(auth, async (user) => {
       openProfileModal();
     }
     if (currentEventId && !$("viewEvent").classList.contains("hidden")) renderEvent();
+  }
+  // v27: hòm thư — đăng nhập xong nạp thông báo để hiện số chưa đọc;
+  // đăng xuất thì xóa dữ liệu hòm thư và rời khỏi view hòm thư nếu đang mở.
+  if (user) refreshMailboxBadge();
+  else {
+    announcements = []; announcementsLoaded = false; adminUsersMap = null;
+    updateMailboxBadge();
+    if (!$("viewMailbox").classList.contains("hidden")) { showView("home"); renderHome(); }
   }
 });
 
@@ -1071,7 +1123,7 @@ function stopRealtime() {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") stopRealtime();
-  else startRealtime();
+  else { startRealtime(); if (currentUser) refreshMailboxBadge(); }
 });
 if (document.visibilityState !== "hidden") startRealtime();
 
@@ -1212,9 +1264,9 @@ async function renderStats() {
   }
   $("statsSummary").textContent = summary;
   $("statsBody").innerHTML = statsCache.map((u, i) => `
-    <tr class="border-t border-gray-100 ${u.uid === currentUser.uid ? "bg-yellow-100" : (i % 2 ? "bg-red-50/40" : "")}">
+    <tr class="border-t border-gray-100 ${u.uid === currentUser.uid ? "bg-green-100" : (i % 2 ? "bg-red-50/40" : "")}">
       <td class="px-3 py-2">${i + 1}</td>
-      <td class="px-3 py-2 font-bold text-gray-800">${esc(u.name)}${u.uid === currentUser.uid ? ' <span class="text-xs bg-yellow-400 text-yellow-950 font-bold px-2 py-0.5 rounded-full">Bạn</span>' : ""}</td>
+      <td class="px-3 py-2 font-bold text-gray-800">${esc(u.name)}${u.uid === currentUser.uid ? ' <span class="text-xs bg-green-600 text-white font-bold px-2 py-0.5 rounded-full">Bạn</span>' : ""}</td>
       <td class="px-3 py-2">${esc(u.cls) || "—"}</td>
       <td class="px-3 py-2">${esc(u.sid) || "—"}</td>
       <td class="px-3 py-2 text-center">${u.soMuc}</td>
@@ -1222,7 +1274,7 @@ async function renderStats() {
     </tr>`).join("");
 }
 $("btnStats").addEventListener("click", () => {
-  if (!currentUser) return toast("Hãy đăng nhập để xem bảng thống kê.", "warn");
+  if (!requireLogin("Hãy đăng nhập để xem bảng thống kê.")) return;
   if (!isAdmin() && !profileComplete()) {
     toast("Hãy điền đầy đủ thông tin sinh viên (Họ và tên, Lớp, Mã sinh viên) trước khi xem thống kê.", "warn");
     openProfileModal();
@@ -1257,12 +1309,192 @@ $("btnExportStats").addEventListener("click", () => {
   toast("Đã xuất file thống kê.");
 });
 
+
+/* ================= HỘM THƯ THÔNG BÁO (v27) =================
+   announcements/{id} = { title, body, createdAt, createdBy, views: { uid: timestamp } }
+   - Khách bấm nút Thông báo -> bắt đăng nhập trước mới xem được.
+   - Sinh viên đã đăng nhập đọc thông báo (mới nhất trước), thông báo chưa
+     mở được đánh dấu "Mới" + chấm xanh, nút Thông báo hiện số chưa đọc.
+   - Mở 1 thông báo = ghi views[uid] (mắt xem duy nhất theo tài khoản).
+   - Admin viết/đăng/xóa thông báo và xem được số mắt xem + ai đã xem.
+   Tiết kiệm lượt đọc (theo v25): KHÔNG listener thường trực — chỉ getDocs
+   khi đăng nhập xong, khi quay lại tab, và khi mở hòm thư. */
+function annTimeMs(a) {
+  const t = a?.createdAt;
+  if (!t) return 0;
+  if (typeof t.seconds === "number") return t.seconds * 1000;
+  if (typeof t.toDate === "function") return t.toDate().getTime();
+  return 0;
+}
+function annDateText(a) {
+  const ms = annTimeMs(a);
+  if (!ms) return "";
+  const d = new Date(ms), p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function annUnreadCount() {
+  if (!currentUser) return 0;
+  return announcements.filter(a => !(a.views && a.views[currentUser.uid])).length;
+}
+function updateMailboxBadge() {
+  const b = $("mailboxBadge");
+  if (!b) return;
+  const n = annUnreadCount();
+  b.textContent = n > 99 ? "99+" : String(n);
+  b.classList.toggle("hidden", !currentUser || n === 0);
+  b.classList.toggle("flex", !!currentUser && n > 0);
+}
+async function loadAnnouncements() {
+  if (!currentUser) return;
+  const snap = await getDocs(query(announcementsCol, orderBy("createdAt", "desc")));
+  announcements = [];
+  snap.forEach(d => announcements.push({ id: d.id, ...d.data() }));
+  announcements.sort((a, b) => annTimeMs(b) - annTimeMs(a));
+  announcementsLoaded = true;
+  updateMailboxBadge();
+}
+async function refreshMailboxBadge() {
+  if (!currentUser) { updateMailboxBadge(); return; }
+  try { await loadAnnouncements(); } catch (e) { console.error(e); }
+}
+function renderMailbox() {
+  $("mailboxAdminBox").classList.toggle("hidden", !isAdmin());
+  const box = $("mailboxList");
+  if (!announcementsLoaded) {
+    box.innerHTML = `<p class="text-gray-500 text-sm">Đang tải thông báo…</p>`;
+    return;
+  }
+  if (!announcements.length) {
+    box.innerHTML = `<div class="bg-white border border-red-200 rounded-2xl shadow p-6 text-center">
+      <p class="text-4xl">📭</p>
+      <p class="font-bold text-gray-700 mt-2">Hòm thư đang trống</p>
+      <p class="text-sm text-gray-500 mt-1">Chưa có thông báo nào. Khi Liên chi Đoàn - Liên chi Hội đăng thông báo mới, bạn sẽ thấy ở đây.</p>
+    </div>`;
+    return;
+  }
+  box.innerHTML = announcements.map(a => {
+    const views = a.views || {};
+    const viewCount = Object.keys(views).length;
+    const unread = !!currentUser && !views[currentUser.uid];
+    return `<div class="ann-item cursor-pointer border rounded-2xl shadow p-4 ${unread ? "border-green-400 bg-green-50" : "border-gray-200 bg-white"}" data-ann="${esc(a.id)}">
+      <div class="flex items-start gap-2">
+        ${unread ? '<span class="flex-none mt-1.5 w-2.5 h-2.5 rounded-full bg-green-500"></span>' : ""}
+        <h3 class="flex-1 leading-snug ${unread ? "font-extrabold text-gray-900" : "font-bold text-gray-800"}">${esc(a.title)}</h3>
+        ${unread ? '<span class="flex-none text-[11px] bg-green-600 text-white font-bold px-2 py-0.5 rounded-full">Mới</span>' : ""}
+      </div>
+      <p class="text-xs text-gray-500 mt-1">${esc(annDateText(a))}${a.createdBy ? ` · ${esc(a.createdBy)}` : ""}</p>
+      <p class="text-sm text-gray-600 mt-2 line-clamp-2 whitespace-pre-line">${esc(a.body)}</p>
+      ${isAdmin() ? `<div class="flex flex-wrap gap-2 mt-3 items-center">
+          <button class="tool-btn" data-ann-viewers="${esc(a.id)}">👁 ${viewCount} lượt xem</button>
+          <button class="tool-btn" data-ann-del="${esc(a.id)}">🗑 Xóa thông báo</button>
+        </div>
+        <div id="annViewers-${esc(a.id)}" class="hidden mt-2 text-sm bg-gray-50 border border-gray-200 rounded-xl px-3 py-2"></div>` : ""}
+    </div>`;
+  }).join("");
+}
+async function openAnnouncement(id) {
+  const a = announcements.find(x => x.id === id);
+  if (!a) return;
+  $("annTitle").textContent = a.title || "";
+  $("annMeta").textContent = [annDateText(a), a.createdBy].filter(Boolean).join(" · ");
+  $("annBody").textContent = a.body || "";
+  $("modalAnnouncement").classList.remove("hidden");
+  // Mở thông báo = 1 mắt xem của tài khoản này (chỉ ghi lần đầu)
+  if (currentUser && !(a.views && a.views[currentUser.uid])) {
+    try {
+      const now = Timestamp.now();
+      await updateDoc(doc(db, "announcements", id), { ["views." + currentUser.uid]: now });
+      a.views = { ...(a.views || {}), [currentUser.uid]: now };
+      updateMailboxBadge();
+      renderMailbox();
+    } catch (e) { console.error(e); }
+  }
+}
+$("btnMailbox").addEventListener("click", async () => {
+  if (!requireLogin("Hãy đăng nhập để xem hòm thư thông báo.")) return;
+  showView("mailbox");
+  renderMailbox();
+  try { await loadAnnouncements(); }
+  catch (e) { console.error(e); toast("Không tải được thông báo. Kiểm tra mạng và thử lại.", "err"); }
+  renderMailbox();
+});
+$("btnBackMailbox").addEventListener("click", () => { showView("home"); renderHome(); });
+$("btnCloseAnnouncement").addEventListener("click", () => $("modalAnnouncement").classList.add("hidden"));
+$("modalAnnouncement").addEventListener("click", (e) => { if (e.target === $("modalAnnouncement")) $("modalAnnouncement").classList.add("hidden"); });
+$("mailboxList").addEventListener("click", async (e) => {
+  const delBtn = e.target.closest("[data-ann-del]");
+  if (delBtn) {
+    if (!isAdmin() || isBusy) return;
+    const id = delBtn.dataset.annDel;
+    if (!confirm("Xóa thông báo này? Sinh viên sẽ không thấy nữa.")) return;
+    isBusy = true;
+    try {
+      await deleteDoc(doc(db, "announcements", id));
+      announcements = announcements.filter(a => a.id !== id);
+      updateMailboxBadge();
+      renderMailbox();
+      toast("Đã xóa thông báo.");
+    } catch (err) { console.error(err); toast("Xóa thông báo thất bại. Thử lại sau.", "err"); }
+    finally { isBusy = false; }
+    return;
+  }
+  const viewBtn = e.target.closest("[data-ann-viewers]");
+  if (viewBtn) {
+    if (!isAdmin()) return;
+    const id = viewBtn.dataset.annViewers;
+    const box = $("annViewers-" + id);
+    if (!box) return;
+    if (!box.classList.contains("hidden")) { box.classList.add("hidden"); return; }
+    if (!adminUsersMap) {
+      adminUsersMap = {};
+      try {
+        const snap = await getDocs(usersCol);
+        snap.forEach(d => { adminUsersMap[d.id] = d.data(); });
+      } catch (err) { console.error(err); }
+    }
+    const a = announcements.find(x => x.id === id);
+    const uids = Object.keys(a?.views || {});
+    box.innerHTML = uids.length
+      ? `<p class="font-bold text-gray-700">Đã xem (${uids.length} tài khoản):</p>
+         <ul class="mt-1 space-y-0.5">${uids.map(uid => {
+            const p = adminUsersMap[uid];
+            const label = p?.name ? `${esc(p.name)}${p.cls ? ` (${esc(p.cls)})` : ""}` : esc(uid);
+            return `<li>👁 ${label}${p?.email ? ` <span class="text-gray-400">${esc(p.email)}</span>` : ""}</li>`;
+          }).join("")}</ul>`
+      : `<p class="text-gray-500">Chưa có ai xem thông báo này.</p>`;
+    box.classList.remove("hidden");
+    return;
+  }
+  const item = e.target.closest("[data-ann]");
+  if (item) openAnnouncement(item.dataset.ann);
+});
+$("btnPostAnn").addEventListener("click", async () => {
+  if (!isAdmin() || isBusy) return;
+  const title = $("inputAnnTitle").value.trim();
+  const body = $("inputAnnBody").value.trim();
+  if (title.length < 1 || title.length > 200) return toast("Tiêu đề thông báo phải từ 1–200 ký tự.", "warn");
+  if (body.length < 1 || body.length > 5000) return toast("Nội dung thông báo phải từ 1–5000 ký tự.", "warn");
+  isBusy = true; $("btnPostAnn").disabled = true; $("btnPostAnn").textContent = "Đang đăng…";
+  try {
+    const now = Timestamp.now();
+    const ref = await addDoc(announcementsCol, { title, body, createdAt: now, createdBy: currentUser.email, views: {} });
+    announcements.unshift({ id: ref?.id || ("ann" + Date.now()), title, body, createdAt: now, createdBy: currentUser.email, views: {} });
+    announcementsLoaded = true;
+    $("inputAnnTitle").value = ""; $("inputAnnBody").value = "";
+    updateMailboxBadge();
+    renderMailbox();
+    toast("Đã đăng thông báo!");
+  } catch (err) { console.error(err); toast("Đăng thông báo thất bại. Thử lại sau.", "err"); }
+  finally { isBusy = false; $("btnPostAnn").disabled = false; $("btnPostAnn").textContent = "📣 Đăng thông báo"; }
+});
+
 /* ================= ĐIỀU HƯỚNG VIEW ================= */
 function showView(name) {
   $("viewHome").classList.toggle("hidden", name !== "home");
   $("viewEvent").classList.toggle("hidden", name !== "event");
   $("viewEditor").classList.toggle("hidden", name !== "editor");
   $("viewStats").classList.toggle("hidden", name !== "stats");
+  $("viewMailbox").classList.toggle("hidden", name !== "mailbox");
   window.scrollTo({ top: 0 });
 }
 function subscribeCurrentEvent() {
@@ -1335,14 +1567,18 @@ function renderEvent() {
         const entries = Object.entries(regs).sort((a, b) => (a[1].time?.seconds || 0) - (b[1].time?.seconds || 0));
         const full = slotCount(f) >= (f.cap || 0);
         const canReg = !!currentUser && !locked && !full && !regs[currentUser.uid];
-        td.className = full ? "cell-slot cell-full" : "cell-slot";
+        const mineHere = !!currentUser && Object.entries(regs).some(([uid, reg]) =>
+          uid === currentUser.uid ||
+          (reg.email && currentUser.email && reg.email.toLowerCase() === currentUser.email.toLowerCase()));
+        td.className = (full ? "cell-slot cell-full" : "cell-slot") + (mineHere ? " slot-mine-cell" : "");
         if (canReg) { td.classList.add("slot-clickable"); td.dataset.reg = key; td.title = "Bấm để đăng ký ô này"; }
         let html = "";
         if (f.preset) {
           html += `<div class="slot-line"><span class="slot-name" data-pname="${esc(f.preset)}" data-pcls="">${esc(f.preset)}</span>${isAdmin() ? `<button class="btn-del" title="Xóa tên có sẵn này" data-preset="${key}">×</button>` : ""}</div>`;
         }
         entries.forEach(([uid, reg]) => {
-          const mine = !!currentUser && uid === currentUser.uid;
+          const mine = !!currentUser && (uid === currentUser.uid ||
+            (reg.email && currentUser.email && reg.email.toLowerCase() === currentUser.email.toLowerCase()));
           const canDel = (mine && !locked) || isAdmin();
           html += `<div class="slot-line ${mine ? "slot-mine" : ""}"><span class="slot-name" data-pname="${esc(reg.name)}" data-pcls="${esc(reg.cls || "")}">${esc(reg.name)}</span>${canDel ? `<button class="btn-del" title="Xóa đăng kí này" data-del="${key}" data-uid="${uid}">×</button>` : ""}</div>`;
         });
