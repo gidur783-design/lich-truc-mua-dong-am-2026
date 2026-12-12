@@ -139,6 +139,19 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
     #btnProfile .hdr-label { display: none; }
     #btnProfile { width: 36px; padding: 0; }
   }
+
+  /* ===== v29: font hòm thư thông báo — đồng bộ Arial toàn web =====
+     Lỗi cũ: tiêu đề chưa đọc dùng font-extrabold (800); Arial chỉ có
+     400/700 nên trình duyệt tự bôi đậm giả -> chữ phình, khác hẳn web.
+     Nay tiêu đề/nội dung/meta dùng đúng Arial + độ đậm 700 như mọi nơi. */
+  .ann-title { font-family: Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 700; line-height: 1.35; color: #1f2937; }
+  .ann-item.unread .ann-title { color: #111827; }
+  .ann-meta { font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.45; color: #6b7280; margin-top: 4px; }
+  .ann-preview { font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #4b5563; margin-top: 8px; }
+  #annTitle { font-family: Arial, Helvetica, sans-serif; font-size: 18px; font-weight: 700; line-height: 1.35; }
+  #annMeta { font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.45; }
+  #annBody { font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.65; }
+  #inputAnnTitle, #inputAnnBody { font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; }
 </style>
 </head>
 <body class="text-gray-800">
@@ -273,14 +286,14 @@ table.sheet th.hdr-on { background: #fee2e2 !important; color: #991b1b; }
   <section id="viewMailbox" class="hidden">
     <button id="btnBackMailbox" class="tool-btn mb-3">← Quay lại danh sách mục</button>
     <h2 class="text-xl md:text-2xl font-bold text-red-800">📬 Hòm thư thông báo</h2>
-    <p class="text-sm text-gray-600 mt-1">Thông báo của Liên chi Đoàn - Liên chi Hội Sinh viên Khoa Sinh học. Bấm vào một thông báo để đọc.</p>
+    <p class="text-sm text-gray-600 mt-1">Thông báo của Liên chi Đoàn - Liên chi Hội Sinh viên Khoa Sinh học. Mở hòm thư là đã tính lượt xem; bấm vào một thông báo để đọc đầy đủ.</p>
     <!-- Admin: viết + đăng thông báo -->
     <div id="mailboxAdminBox" class="hidden mt-4 bg-white border border-red-200 rounded-2xl shadow p-4">
       <h3 class="font-bold text-red-700">✏️ Viết thông báo mới (Admin)</h3>
       <label class="block text-sm font-bold mt-3 mb-1" for="inputAnnTitle">Tiêu đề</label>
-      <input id="inputAnnTitle" type="text" maxlength="200" placeholder="Ví dụ: Bổ sung đăng kí lịch trực tuần 14/12–18/12" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
+      <input id="inputAnnTitle" type="text" maxlength="200" placeholder="Ví dụ: Bổ sung đăng kí lịch trực tuần 14/12–18/12" class="w-full text-sm border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none" />
       <label class="block text-sm font-bold mt-3 mb-1" for="inputAnnBody">Nội dung</label>
-      <textarea id="inputAnnBody" rows="4" maxlength="5000" placeholder="Nội dung thông báo gửi tới sinh viên…" class="w-full border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none"></textarea>
+      <textarea id="inputAnnBody" rows="4" maxlength="5000" placeholder="Nội dung thông báo gửi tới sinh viên…" class="w-full text-sm border-2 border-gray-300 focus:border-red-500 rounded-lg px-3 py-2.5 outline-none"></textarea>
       <button id="btnPostAnn" class="mt-3 bg-red-600 hover:bg-red-500 text-white font-bold text-sm px-5 py-2.5 rounded-lg">📣 Đăng thông báo</button>
     </div>
     <div id="mailboxList" class="mt-4 flex flex-col gap-3">
@@ -1345,12 +1358,16 @@ $("btnExportStats").addEventListener("click", () => {
 });
 
 
-/* ================= HỘM THƯ THÔNG BÁO (v27) =================
+/* ================= HỘM THƯ THÔNG BÁO (v27, cơ chế mắt xem v29) =================
    announcements/{id} = { title, body, createdAt, createdBy, views: { uid: timestamp } }
    - Khách bấm nút Thông báo -> bắt đăng nhập trước mới xem được.
-   - Sinh viên đã đăng nhập đọc thông báo (mới nhất trước), thông báo chưa
-     mở được đánh dấu "Mới" + chấm xanh, icon hòm thư trên header hiện badge số chưa đọc.
-   - Mở 1 thông báo = ghi views[uid] (mắt xem duy nhất theo tài khoản).
+   - Sinh viên đã đăng nhập đọc thông báo (mới nhất trước); thông báo chưa
+     xem được đánh dấu "Mới" + chấm xanh, icon hòm thư hiện badge số chưa xem.
+   - v29: CHỈ CẦN MỞ HỘM THƯ là tính lượt xem — mọi thông báo đang có trong
+     hòm thư đều ghi views[uid] của tài khoản đang mở (kể cả Admin, như
+     cơ chế cũ khi Admin mở 1 thông báo), không cần bấm vào từng thư.
+     Badge + nhãn "Mới" xóa ngay sau khi ghi xong. Thông báo đăng sau lần
+     mở hòm thư gần nhất vẫn hiện chưa xem cho tới lần mở tiếp theo.
    - Admin viết/đăng/xóa thông báo và xem được số mắt xem + ai đã xem.
    Tiết kiệm lượt đọc (theo v25): KHÔNG listener thường trực — chỉ getDocs
    khi đăng nhập xong, khi quay lại tab, và khi mở hòm thư. */
@@ -1392,6 +1409,33 @@ async function refreshMailboxBadge() {
   if (!currentUser) { updateMailboxBadge(); return; }
   try { await loadAnnouncements(); } catch (e) { console.error(e); }
 }
+/* v29: mở hòm thư = tính lượt xem cho TẤT CẢ thông báo đang có.
+   Chỉ ghi những thư chưa có views[uid] của mình (mỗi thư 1 updateDoc
+   riêng — đúng Rules hiện tại: sinh viên chỉ thêm views[uid của mình],
+   không cần publish Rules mới). Thư nào ghi lỗi thì giữ nguyên trạng
+   thái chưa xem (badge/nhãn "Mới" vẫn còn) để lần mở sau ghi lại;
+   lỗi ghi không chặn việc mở/đọc hòm thư. */
+let annMarking = false;
+async function markAllAnnouncementsViewed() {
+  if (!currentUser || annMarking) return;
+  const uid = currentUser.uid;
+  const pending = announcements.filter(a => !(a.views && a.views[uid]));
+  if (!pending.length) { updateMailboxBadge(); return; }
+  annMarking = true;
+  try {
+    const now = Timestamp.now();
+    const results = await Promise.allSettled(pending.map(a =>
+      updateDoc(doc(db, "announcements", a.id), { ["views." + uid]: now })));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") pending[i].views = { ...(pending[i].views || {}), [uid]: now };
+      else console.error("Ghi lượt xem thất bại:", pending[i].id, r.reason);
+    });
+  } finally {
+    annMarking = false;
+    updateMailboxBadge();
+    if (!$("viewMailbox").classList.contains("hidden")) renderMailbox();
+  }
+}
 function renderMailbox() {
   $("mailboxAdminBox").classList.toggle("hidden", !isAdmin());
   const box = $("mailboxList");
@@ -1411,14 +1455,14 @@ function renderMailbox() {
     const views = a.views || {};
     const viewCount = Object.keys(views).length;
     const unread = !!currentUser && !views[currentUser.uid];
-    return `<div class="ann-item cursor-pointer border rounded-2xl shadow p-4 ${unread ? "border-green-400 bg-green-50" : "border-gray-200 bg-white"}" data-ann="${esc(a.id)}">
+    return `<div class="ann-item ${unread ? "unread" : ""} cursor-pointer border rounded-2xl shadow p-4 ${unread ? "border-green-400 bg-green-50" : "border-gray-200 bg-white"}" data-ann="${esc(a.id)}">
       <div class="flex items-start gap-2">
         ${unread ? '<span class="flex-none mt-1.5 w-2.5 h-2.5 rounded-full bg-green-500"></span>' : ""}
-        <h3 class="flex-1 leading-snug ${unread ? "font-extrabold text-gray-900" : "font-bold text-gray-800"}">${esc(a.title)}</h3>
+        <h3 class="ann-title flex-1">${esc(a.title)}</h3>
         ${unread ? '<span class="flex-none text-[11px] bg-green-600 text-white font-bold px-2 py-0.5 rounded-full">Mới</span>' : ""}
       </div>
-      <p class="text-xs text-gray-500 mt-1">${esc(annDateText(a))}${a.createdBy ? ` · ${esc(a.createdBy)}` : ""}</p>
-      <p class="text-sm text-gray-600 mt-2 line-clamp-2 whitespace-pre-line">${esc(a.body)}</p>
+      <p class="ann-meta">${esc(annDateText(a))}${a.createdBy ? ` · ${esc(a.createdBy)}` : ""}</p>
+      <p class="ann-preview line-clamp-2 whitespace-pre-line">${esc(a.body)}</p>
       ${isAdmin() ? `<div class="flex flex-wrap gap-2 mt-3 items-center">
           <button class="tool-btn" data-ann-viewers="${esc(a.id)}">👁 ${viewCount} lượt xem</button>
           <button class="tool-btn" data-ann-del="${esc(a.id)}">🗑 Xóa thông báo</button>
@@ -1434,7 +1478,8 @@ async function openAnnouncement(id) {
   $("annMeta").textContent = [annDateText(a), a.createdBy].filter(Boolean).join(" · ");
   $("annBody").textContent = a.body || "";
   $("modalAnnouncement").classList.remove("hidden");
-  // Mở thông báo = 1 mắt xem của tài khoản này (chỉ ghi lần đầu)
+  // Lưới an toàn: thường đã tính lượt xem từ lúc mở hòm thư (v29);
+  // nếu thư này chưa ghi được (lỗi mạng...) thì mở thư ghi bổ sung.
   if (currentUser && !(a.views && a.views[currentUser.uid])) {
     try {
       const now = Timestamp.now();
@@ -1452,6 +1497,8 @@ $("btnMailbox").addEventListener("click", async () => {
   try { await loadAnnouncements(); }
   catch (e) { console.error(e); toast("Không tải được thông báo. Kiểm tra mạng và thử lại.", "err"); }
   renderMailbox();
+  // v29: bấm vào hòm thư là tính lượt xem cho mọi thông báo đang có
+  await markAllAnnouncementsViewed();
 });
 $("btnBackMailbox").addEventListener("click", () => { showView("home"); renderHome(); });
 $("btnCloseAnnouncement").addEventListener("click", () => $("modalAnnouncement").classList.add("hidden"));
@@ -1518,6 +1565,9 @@ $("btnPostAnn").addEventListener("click", async () => {
     $("inputAnnTitle").value = ""; $("inputAnnBody").value = "";
     updateMailboxBadge();
     renderMailbox();
+    // Admin đang ở trong hòm thư nên tính luôn lượt xem của Admin (v29),
+    // tránh badge "chưa đọc" hiện cho chính thông báo mình vừa đăng.
+    await markAllAnnouncementsViewed();
     toast("Đã đăng thông báo!");
   } catch (err) { console.error(err); toast("Đăng thông báo thất bại. Thử lại sau.", "err"); }
   finally { isBusy = false; $("btnPostAnn").disabled = false; $("btnPostAnn").textContent = "📣 Đăng thông báo"; }
